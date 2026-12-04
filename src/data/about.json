@@ -1,0 +1,78 @@
+{
+  "header": {
+    "kicker": "About Us",
+    "title": "Informed Young Citizens. Principled Public Dialogue.",
+    "subtitle": "Youth for Viksit Bharat is committed to strengthening democratic awareness, civic responsibility, and thoughtful leadership among India's youth."
+  },
+  "whoWeAre": {
+    "kicker": "Who We Are",
+    "title": "An Institutional Platform for Youth Dialogue",
+    "paragraphs": [
+      "Youth for Viksit Bharat is a youth-focused organization dedicated to bringing students and young citizens into constructive dialogue on India's social, educational, and national development priorities.",
+      "Through Youth Parliaments, awareness initiatives, leadership programmes, and structured forums for public speaking, we create disciplined spaces where young people learn how democratic institutions function and articulate informed perspectives."
+    ],
+    "image": "/images/organization/youth-dialogue-session.jpg"
+  },
+  "vision": {
+    "kicker": "Our Vision",
+    "title": "A Long-Term Civic Outlook",
+    "statement": "An India where informed, confident, and socially responsible young citizens participate thoughtfully in shaping the nation's progress."
+  },
+  "mission": {
+    "kicker": "Our Mission",
+    "title": "Building Capacity Through Participation",
+    "statement": "To establish structured platforms—including Youth Parliaments, awareness campaigns, debates, and leadership programmes—where young people learn democratic principles, express reasoned views, and engage meaningfully with national issues."
+  },
+  "objectives": {
+    "kicker": "Our Objectives",
+    "title": "Core Commitments Guiding Our Initiatives",
+    "items": [
+      {
+        "number": "01",
+        "text": "Organize Youth Parliaments that cultivate practical understanding of parliamentary procedure and democratic institutions."
+      },
+      {
+        "number": "02",
+        "text": "Conduct awareness initiatives on social, political, educational, and national development priorities."
+      },
+      {
+        "number": "03",
+        "text": "Host leadership and personality development programmes rooted in communication and critical thinking."
+      },
+      {
+        "number": "04",
+        "text": "Encourage democratic values, constitutional awareness, and responsible citizenship."
+      },
+      {
+        "number": "05",
+        "text": "Promote structured debate, reasoned discussion, and confident public speaking."
+      },
+      {
+        "number": "06",
+        "text": "Provide credible platforms where young citizens can articulate perspectives and contribute constructively."
+      }
+    ]
+  },
+  "approach": {
+    "kicker": "Our Approach to Youth Engagement",
+    "title": "How We Engage Young Citizens",
+    "pillars": [
+      {
+        "title": "Institutional Learning by Practice",
+        "description": "Young citizens understand democratic responsibility best when given structured opportunities to deliberate, question, and build consensus under formal rules of debate."
+      },
+      {
+        "title": "Reasoned Public Discourse",
+        "description": "Our platforms emphasize evidence-based arguments, active listening, and respectful exchange across differing viewpoints."
+      },
+      {
+        "title": "Civic Awareness & Clarity",
+        "description": "We encourage young people to examine social, educational, and developmental issues with depth and civic responsibility."
+      },
+      {
+        "title": "Leadership Through Collaboration",
+        "description": "By working alongside peers in forums and sessions, participants develop teamwork, confidence, and ethical public leadership."
+      }
+    ]
+  }
+}

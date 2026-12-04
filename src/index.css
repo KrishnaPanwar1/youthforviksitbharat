@@ -1,0 +1,131 @@
+@import "tailwindcss";
+
+@theme {
+  /* Light Cream + Midnight Navy ("Old Blue") Institutional Palette */
+  --color-navy: #14213D;
+  --color-navy-deep: #0F1A31;
+  --color-navy-light: #1F3259;
+  --color-charcoal: #202939;
+  --color-cream: #F9F4E8;
+  --color-cream-deep: #F1E9D7;
+  --color-ivory: #FFFDF8;
+  --color-offwhite: #F9F4E8;
+  --color-white: #FFFFFF;
+  --color-lightgrey: #F2ECE0;
+
+  /* Strategic Accents */
+  --color-saffron: #E99A35;
+  --color-saffron-hover: #D68824;
+  --color-green: #287A55;
+  --color-green-dark: #1F6143;
+
+  /* Neutrals & Borders */
+  --color-slate-muted: #525E70;
+  --color-border: #E5DEC9;
+  --color-border-strong: #D3C9AE;
+
+  /* Typography */
+  --font-display: 'Manrope', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: 'Inter', ui-sans-serif, system-ui, -apple-system, sans-serif;
+
+  /* Subtle Institutional Shadows */
+  --shadow-subtle: 0 2px 6px rgba(20, 33, 61, 0.05);
+  --shadow-card: 0 8px 24px -4px rgba(20, 33, 61, 0.08), 0 2px 6px -1px rgba(20, 33, 61, 0.04);
+  --shadow-nav: 0 4px 18px rgba(20, 33, 61, 0.07);
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: 120px;
+    font-family: var(--font-sans);
+    color: var(--color-charcoal);
+    background-color: var(--color-cream);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+  }
+
+  body {
+    margin: 0;
+    line-height: 1.7;
+    font-size: 1rem;
+    color: var(--color-charcoal);
+    background-color: var(--color-cream);
+    overflow-x: hidden;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+    color: var(--color-navy);
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+  }
+
+  h1 {
+    font-size: clamp(2.125rem, 4.2vw, 3.5rem);
+    font-weight: 800;
+  }
+
+  h2 {
+    font-size: clamp(1.625rem, 2.8vw, 2.25rem);
+  }
+
+  h3 {
+    font-size: clamp(1.125rem, 1.8vw, 1.375rem);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-saffron);
+    outline-offset: 3px;
+  }
+}
+
+.container-site {
+  width: 100%;
+  max-width: 1200px;
+  margin-left: auto;
+  margin-right: auto;
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
+}
+
+@media (min-width: 768px) {
+  .container-site {
+    padding-left: 2rem;
+    padding-right: 2rem;
+  }
+}
+
+.section-pad {
+  padding-top: 4rem;
+  padding-bottom: 4rem;
+}
+
+@media (min-width: 768px) {
+  .section-pad {
+    padding-top: 5.5rem;
+    padding-bottom: 5.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .section-pad {
+    padding-top: 6.5rem;
+    padding-bottom: 6.5rem;
+  }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}

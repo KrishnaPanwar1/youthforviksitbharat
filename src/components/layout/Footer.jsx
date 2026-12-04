@@ -1,0 +1,106 @@
+import { Link } from 'react-router-dom';
+import { Mail } from 'lucide-react';
+import { SITE_CONFIG } from '../../config/site';
+import navigationData from '../../data/navigation.json';
+import { Logo } from '../ui/Logo';
+
+import { PatternBackdrop } from '../ui/PatternBackdrop';
+
+export function Footer() {
+  const { navLinks, navCta, initiativeAnchors } = navigationData;
+
+  return (
+    <footer className="relative overflow-hidden border-t border-navy/15 bg-navy text-white">
+      <PatternBackdrop className="text-white" opacityClass="opacity-[0.045]" />
+      <div className="container-site relative z-10 py-14 md:py-16">
+        <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-12 lg:gap-8">
+          {/* Organization Brand & Introduction */}
+          <div className="lg:col-span-4">
+            <Link
+              to="/"
+              aria-label="Youth for Viksit Bharat Home"
+              className="inline-flex items-center gap-3.5 rounded-md focus-visible:outline-saffron"
+            >
+              <Logo variant="dark-bg" sizeClass="h-12 md:h-14" />
+              <span className="font-display text-lg font-bold tracking-tight text-white">
+                {SITE_CONFIG.name}
+              </span>
+            </Link>
+            <p className="mt-5 max-w-sm text-sm leading-relaxed text-white/75">
+              {SITE_CONFIG.shortDescription}
+            </p>
+          </div>
+
+          {/* Quick Navigation */}
+          <div className="lg:col-span-2">
+            <h2 className="font-display text-xs font-bold uppercase tracking-[0.16em] text-saffron">
+              Navigation
+            </h2>
+            <ul className="mt-4 space-y-2.5 text-sm">
+              {navLinks.map((link) => (
+                <li key={link.to}>
+                  <Link
+                    to={link.to}
+                    className="text-white/80 transition-colors hover:text-white hover:underline underline-offset-4"
+                  >
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+              <li>
+                <Link
+                  to={navCta.to}
+                  className="text-white/80 transition-colors hover:text-white hover:underline underline-offset-4"
+                >
+                  {navCta.label}
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Our Initiatives */}
+          <div className="lg:col-span-3">
+            <h2 className="font-display text-xs font-bold uppercase tracking-[0.16em] text-saffron">
+              Our Initiatives
+            </h2>
+            <ul className="mt-4 space-y-2.5 text-sm">
+              {initiativeAnchors.map((item) => (
+                <li key={item.id}>
+                  <Link
+                    to={item.to}
+                    className="text-white/80 transition-colors hover:text-white hover:underline underline-offset-4"
+                  >
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Contact Email */}
+          <div className="lg:col-span-3">
+            <h2 className="font-display text-xs font-bold uppercase tracking-[0.16em] text-saffron">
+              Contact
+            </h2>
+            <div className="mt-4">
+              <a
+                href={`mailto:${SITE_CONFIG.email}`}
+                className="inline-flex items-center gap-2 text-sm text-white/85 transition-colors hover:text-white hover:underline underline-offset-4"
+              >
+                <Mail
+                  className="h-4 w-4 shrink-0 text-saffron"
+                  aria-hidden="true"
+                />
+                <span>{SITE_CONFIG.email}</span>
+              </a>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-12 border-t border-white/15 pt-6 text-xs text-white/65">
+          <p>{SITE_CONFIG.copyright}</p>
+        </div>
+      </div>
+    </footer>
+  );
+}

@@ -1,0 +1,60 @@
+{
+  "eventGallery": {
+    "kicker": "Event Gallery",
+    "heading": "Official Event Visuals",
+    "description": "Official announcement poster for the Bhartiya Rashtriya Yuva Sansad – Winter Session.",
+    "items": [
+      {
+        "id": "ryvs-official-poster",
+        "src": "/images/events/rashtriya-yuva-sansad-poster.jpg",
+        "alt": "Bhartiya Rashtriya Yuva Sansad official announcement poster",
+        "caption": "Bhartiya Rashtriya Yuva Sansad – Winter Session (27–29 December 2026, CIMS College, Dehradun)",
+        "preserveAspect": true
+      }
+    ]
+  },
+  "organizationGallery": {
+    "kicker": "Organization Gallery",
+    "heading": "Youth Dialogue, Parliaments & Engagement",
+    "description": "Visual highlights across Youth Parliament sessions, civic awareness programmes, leadership workshops, and open discussion forums.",
+    "emptyMessage": "Verified organizational activity photographs will appear in this gallery once uploaded.",
+    "items": [
+      {
+        "id": "org-parliament",
+        "src": "/images/organization/youth-parliament-session.jpg",
+        "alt": "Youth Parliament assembly session in progress",
+        "caption": "Youth Parliament — Structured Parliamentary Debate"
+      },
+      {
+        "id": "org-dialogue",
+        "src": "/images/organization/youth-dialogue-session.jpg",
+        "alt": "Young participants in a civic policy seminar dialogue",
+        "caption": "Civic Dialogue — Policy & Social Deliberation"
+      },
+      {
+        "id": "org-leadership",
+        "src": "/images/organization/leadership-workshop.jpg",
+        "alt": "Speaker leading a youth leadership and communication workshop",
+        "caption": "Leadership Development — Public Speaking & Articulation"
+      },
+      {
+        "id": "org-awareness",
+        "src": "/images/organization/awareness-programme.jpg",
+        "alt": "Panelists and students engaging in an awareness Q&A session",
+        "caption": "Youth Awareness — Civic Responsibility Forum"
+      },
+      {
+        "id": "org-debate",
+        "src": "/images/organization/debate-forum.jpg",
+        "alt": "Moderated youth debate and public speaking forum",
+        "caption": "Open Debate — Constructive Exchange of Ideas"
+      },
+      {
+        "id": "org-engagement",
+        "src": "/images/organization/engagement-meetup.jpg",
+        "alt": "Young citizens collaborating during a youth engagement meet-up",
+        "caption": "Youth Engagement — Collaborative Working Groups"
+      }
+    ]
+  }
+}

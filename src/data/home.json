@@ -1,0 +1,47 @@
+{
+  "hero": {
+    "kicker": "Youth for Viksit Bharat",
+    "headingLine1": "Empowering Youth.",
+    "headingLine2": "Shaping India's Future.",
+    "subtitle": "Creating platforms for informed dialogue, democratic participation, leadership, and meaningful youth engagement in nation-building.",
+    "primaryCta": {
+      "label": "Explore Our Initiatives",
+      "to": "/initiatives"
+    },
+    "secondaryCta": {
+      "label": "Discover Our Work",
+      "to": "/about"
+    },
+    "visual": {
+      "src": "/images/organization/youth-parliament-session.jpg",
+      "alt": "Young delegates participating in a Youth Parliament session in a parliamentary assembly hall",
+      "caption": "Youth Parliament & Civic Dialogue"
+    }
+  },
+  "about": {
+    "kicker": "About the Organization",
+    "heading": "Building an Informed and Empowered Generation.",
+    "description": "Youth for Viksit Bharat works towards encouraging young people to participate in meaningful dialogue, understand democratic institutions, develop leadership abilities, and contribute to the vision of a developed India.",
+    "ctaLabel": "Discover More",
+    "ctaTo": "/about",
+    "image": "/images/organization/youth-dialogue-session.jpg",
+    "imageAlt": "Young citizens engaged in a policy and civic dialogue session"
+  },
+  "initiativesSection": {
+    "kicker": "Our Initiatives",
+    "heading": "Four Core Areas of Youth Participation",
+    "subtitle": "Focused programmes designed to strengthen parliamentary awareness, civic responsibility, leadership capacity, and constructive youth dialogue."
+  },
+  "featuredEventSection": {
+    "kicker": "Official National Event",
+    "ctaLabel": "View Event Details",
+    "ctaTo": "/events"
+  },
+  "ctaBand": {
+    "kicker": "Connect With Us",
+    "heading": "Your Voice. Your Ideas. Your Nation's Future.",
+    "copy": "Whether you are interested in Youth Parliaments, civic awareness initiatives, or leadership dialogue, we welcome your correspondence.",
+    "buttonLabel": "Let's Start a Conversation",
+    "buttonTo": "/contact?subject=join"
+  }
+}

@@ -1,0 +1,37 @@
+{
+  "officialEvent": {
+    "id": "bhartiya-rashtriya-yuva-sansad-winter-2026",
+    "shortName": "Bhartiya Rashtriya Yuva Sansad",
+    "fullName": "Bhartiya Rashtriya Yuva Sansad – Winter Session",
+    "subtitle": "Winter Session | 27–29 December 2026",
+    "dates": "27–29 December 2026",
+    "venueShort": "CIMS College, Dehradun",
+    "venueFull": "CIMS College, Dehradun, Uttarakhand",
+    "registrationStatus": "CLOSED",
+    "statusBadge": "REGISTRATION CLOSED",
+    "poster": {
+      "src": "/images/events/rashtriya-yuva-sansad-poster.jpg",
+      "alt": "Bhartiya Rashtriya Yuva Sansad – Winter Session official event poster",
+      "caption": "Official Event Poster — Bhartiya Rashtriya Yuva Sansad (Winter Session)"
+    },
+    "aboutHeading": "About the Winter Session",
+    "aboutParagraphs": [
+      "The Bhartiya Rashtriya Yuva Sansad – Winter Session is a youth-focused parliamentary engagement initiative organized to strengthen democratic awareness and civic participation among young citizens. Hosted at CIMS College, Dehradun, Uttarakhand from 27–29 December 2026, the session brings young voices into a disciplined parliamentary setting.",
+      "Centered on parliamentary awareness, constructive discussion, public speaking, and leadership development, the Winter Session encourages participants to engage thoughtfully with important national and social issues while practicing the etiquette and responsibility of democratic institutions."
+    ],
+    "focusPillars": [
+      "Parliamentary awareness",
+      "Democratic participation",
+      "Constructive discussions",
+      "Public speaking",
+      "Leadership",
+      "Youth engagement in important issues"
+    ],
+    "informationRows": [
+      { "label": "Event", "value": "Bhartiya Rashtriya Yuva Sansad – Winter Session" },
+      { "label": "Date", "value": "27–29 December 2026" },
+      { "label": "Venue", "value": "CIMS College, Dehradun, Uttarakhand" },
+      { "label": "Registration", "value": "Closed" }
+    ]
+  }
+}

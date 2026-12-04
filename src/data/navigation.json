@@ -1,0 +1,35 @@
+{
+  "navLinks": [
+    { "label": "Home", "to": "/" },
+    { "label": "About Us", "to": "/about" },
+    { "label": "Initiatives", "to": "/initiatives" },
+    { "label": "Events", "to": "/events" },
+    { "label": "Contact", "to": "/contact" }
+  ],
+  "navCta": {
+    "label": "Join Us",
+    "to": "/contact?subject=join"
+  },
+  "initiativeAnchors": [
+    {
+      "id": "youth-parliament",
+      "label": "Youth Parliament",
+      "to": "/initiatives#youth-parliament"
+    },
+    {
+      "id": "awareness",
+      "label": "Youth Awareness",
+      "to": "/initiatives#awareness"
+    },
+    {
+      "id": "leadership",
+      "label": "Leadership Development",
+      "to": "/initiatives#leadership"
+    },
+    {
+      "id": "engagement",
+      "label": "Youth Engagement",
+      "to": "/initiatives#engagement"
+    }
+  ]
+}

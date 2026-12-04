@@ -1,0 +1,117 @@
+{
+  "page": {
+    "kicker": "Our Initiatives",
+    "title": "Platforms for Dialogue, Awareness & Leadership",
+    "subtitle": "Four focused initiatives designed to help young citizens engage thoughtfully with democratic institutions, public issues, and leadership development.",
+    "ctaHeading": "Engage With Youth for Viksit Bharat",
+    "ctaCopy": "Interested in learning more about our Youth Parliaments, awareness sessions, or youth leadership programmes? Connect with our team.",
+    "ctaLabel": "Start a Conversation",
+    "ctaTo": "/contact?subject=join"
+  },
+  "sections": [
+    {
+      "id": "youth-parliament",
+      "icon": "Landmark",
+      "kicker": "Initiative 01",
+      "title": "Youth Parliament",
+      "shortDescription": "Encouraging democratic participation, parliamentary understanding, public speaking, and constructive debate.",
+      "intro": "Our Youth Parliament initiative introduces students and young citizens to the discipline, etiquette, and responsibilities of parliamentary debate through structured simulations and issue-based deliberation.",
+      "image": "/images/organization/youth-parliament-session.jpg",
+      "points": [
+        {
+          "title": "Simulated Parliamentary Proceedings",
+          "description": "Structured sessions modeled on formal legislative procedure, motions, and orderly questioning."
+        },
+        {
+          "title": "Constructive Parliamentary Debate",
+          "description": "Reasoned exchanges where participants present well-researched arguments and respond to counter-perspectives."
+        },
+        {
+          "title": "Understanding Democratic Institutions",
+          "description": "Practical exposure to how parliamentary bodies deliberate, review public policy, and uphold accountability."
+        },
+        {
+          "title": "Deliberation on National Priorities",
+          "description": "Focused discussion on social, educational, and developmental questions relevant to India's future."
+        }
+      ]
+    },
+    {
+      "id": "awareness",
+      "icon": "Megaphone",
+      "kicker": "Initiative 02",
+      "title": "Youth Awareness",
+      "shortDescription": "Creating awareness about important national, social, and developmental issues.",
+      "intro": "Awareness initiatives equip young citizens with clear, balanced perspectives on civic responsibilities, social questions, and the foundations of national development.",
+      "image": "/images/organization/awareness-programme.jpg",
+      "points": [
+        {
+          "title": "Social & Civic Literacy",
+          "description": "Encouraging informed engagement with social topics affecting communities and young citizens."
+        },
+        {
+          "title": "Responsible Citizenship",
+          "description": "Reinforcing civic duties, constitutional values, and constructive participation in public life."
+        },
+        {
+          "title": "National Development Perspectives",
+          "description": "Examining education, governance, and sustainable progress through thoughtful youth dialogue."
+        },
+        {
+          "title": "Active Public Engagement",
+          "description": "Inviting students and young people to participate as informed stakeholders in public discourse."
+        }
+      ]
+    },
+    {
+      "id": "leadership",
+      "icon": "Compass",
+      "kicker": "Initiative 03",
+      "title": "Leadership Development",
+      "shortDescription": "Developing confidence, communication, critical thinking, and leadership abilities.",
+      "intro": "Leadership and personality development initiatives are structured to strengthen articulation, analytical judgement, and collaborative confidence among young participants.",
+      "image": "/images/organization/leadership-workshop.jpg",
+      "points": [
+        {
+          "title": "Public Speaking & Communication",
+          "description": "Building clarity of expression, poise at the podium, and attentive listening."
+        },
+        {
+          "title": "Critical Thinking & Analysis",
+          "description": "Evaluating public policy and social challenges with nuance, evidence, and intellectual curiosity."
+        },
+        {
+          "title": "Teamwork & Consensus",
+          "description": "Collaborating across varied viewpoints toward constructive, shared outcomes."
+        },
+        {
+          "title": "Ethical Youth Leadership",
+          "description": "Preparing young citizens to lead forums, moderate dialogues, and serve with integrity."
+        }
+      ]
+    },
+    {
+      "id": "engagement",
+      "icon": "Users",
+      "kicker": "Initiative 04",
+      "title": "Youth Engagement",
+      "shortDescription": "Providing platforms for young people to participate, collaborate, and contribute to meaningful initiatives.",
+      "intro": "Youth engagement programmes offer open, welcoming forums where students and young citizens connect, share perspectives, and collaborate on civic activities.",
+      "image": "/images/organization/engagement-meetup.jpg",
+      "points": [
+        {
+          "title": "Interactive Dialogue Forums",
+          "description": "Open-floor discussions designed to encourage thoughtful questions and inclusive participation."
+        },
+        {
+          "title": "Collaborative Youth Initiatives",
+          "description": "Peer-driven civic efforts focusing on dialogue, awareness, and community responsibility."
+        },
+        {
+          "title": "Workshops & Gatherings",
+          "description": "Focused sessions bringing young people together to learn, reflect, and exchange ideas."
+        }
+      ]
+    }
+  ]
+}

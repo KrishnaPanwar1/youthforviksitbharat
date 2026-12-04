@@ -1,0 +1,22 @@
+{
+  "kicker": "Contact Us",
+  "heading": "Let's Start a Conversation.",
+  "subtitle": "Whether you are a student, educator, or young citizen interested in our Youth Parliament and civic dialogue initiatives, we welcome your message.",
+  "joinSubjectPreset": "I'd like to connect with Youth for Viksit Bharat",
+  "emailCard": {
+    "kicker": "Direct Correspondence",
+    "title": "Write to Youth for Viksit Bharat",
+    "description": "For general inquiries, institutional correspondence, or youth engagement questions, please reach us directly by email.",
+    "mailtoLabel": "Email Youth for Viksit Bharat",
+    "copyLabel": "Copy Email Address",
+    "copiedToast": "Copied info@youthforviksitbharat.com to clipboard"
+  },
+  "form": {
+    "title": "Send a Message",
+    "submitLabel": "Send Message",
+    "submittingLabel": "Sending...",
+    "mailtoFallbackNotice": "Your email app should open. If it doesn't, write to info@youthforviksitbharat.com.",
+    "endpointSuccessMessage": "Thank you for reaching out. Your message has been received.",
+    "endpointErrorMessage": "We could not submit your message right now. Please email info@youthforviksitbharat.com directly."
+  }
+}
