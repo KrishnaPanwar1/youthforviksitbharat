@@ -94,6 +94,14 @@ export function Footer() {
                 />
                 <span>{site.email}</span>
               </a>
+              <div className="mt-3">
+                <Link
+                  to="/admin"
+                  className="inline-flex text-xs text-white/60 transition-colors hover:text-white hover:underline underline-offset-4"
+                >
+                  Admin Login
+                </Link>
+              </div>
             </div>
           </div>
         </div>
