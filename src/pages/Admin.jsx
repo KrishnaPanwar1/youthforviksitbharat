@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BarChart3,
@@ -28,9 +28,7 @@ import { Toast } from '../components/ui/Toast';
 import { useSiteData } from '../context/SiteDataContext';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { cn } from '../lib/cn';
-
-const ADMIN_SESSION_KEY = 'yfvb_admin_authed_v1';
-const ADMIN_PASSCODE = import.meta.env.VITE_ADMIN_PASSCODE || 'YFVB@2026';
+import { supabase } from '../lib/supabase';
 
 const TABS = [
   { id: 'voting', label: 'Voting & Results', icon: Vote },
@@ -51,6 +49,9 @@ export default function Admin() {
     data,
     isSupabaseConfigured,
     dbSynced,
+    dbError,
+    refreshFromSupabase,
+    clearPrivateVotingData,
     updateSection,
     updateVotingConfig,
     addRegisteredEmails,
@@ -68,18 +69,24 @@ export default function Admin() {
     importAllData,
   } = useSiteData();
 
-  const [authed, setAuthed] = useState(() => {
-    try {
-      return sessionStorage.getItem(ADMIN_SESSION_KEY) === '1';
-    } catch {
-      return false;
-    }
-  });
-  const [passcode, setPasscode] = useState('');
-  const [showPasscode, setShowPasscode] = useState(false);
+  const [authed, setAuthed] = useState(false);
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [authError, setAuthError] = useState('');
   const [activeTab, setActiveTab] = useState('voting');
   const [toastMsg, setToastMsg] = useState('');
+
+  useEffect(
+    () => () => {
+      if (supabase?.auth.isAdminSession) {
+        supabase.auth.signOut();
+        clearPrivateVotingData();
+      }
+    },
+    [clearPrivateVotingData]
+  );
 
   const notify = (msg) => {
     setToastMsg(msg);
@@ -126,6 +133,10 @@ export default function Admin() {
     heroLine2: data.home.hero.headingLine2,
     heroSubtitle: data.home.hero.subtitle,
     heroVisualSrc: data.home.hero.visual?.src || '',
+    announcementEnabled: data.home.announcement?.enabled !== false,
+    announcementNews: Array.isArray(data.home.announcement?.news)
+      ? data.home.announcement.news.join('\n')
+      : '',
     aboutHeading: data.home.about.heading,
     aboutDescription: data.home.about.description,
     aboutImage: data.home.about.image || '',
@@ -142,29 +153,71 @@ export default function Admin() {
   });
   const [siteForm, setSiteForm] = useState(data.site);
 
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
-    if (passcode.trim() === ADMIN_PASSCODE) {
-      try {
-        sessionStorage.setItem(ADMIN_SESSION_KEY, '1');
-      } catch {
-        // ignore
+    if (!supabase) {
+      setAuthError('Supabase must be configured before administrator sign-in is available.');
+      return;
+    }
+
+    setIsLoggingIn(true);
+    setAuthError('');
+    try {
+      const { data: authData, error: loginError } =
+        await supabase.auth.signInWithPassword({
+          email: email.trim().toLowerCase(),
+          password,
+        });
+      if (loginError || !authData?.user?.id) {
+        setAuthError(
+          loginError?.message || 'Sign-in failed. Check your email and password.'
+        );
+        return;
+      }
+
+      const { data: adminRow, error: permissionError } = await supabase
+        .from('admin_users')
+        .select('user_id')
+        .eq('user_id', authData.user.id)
+        .maybeSingle();
+      if (permissionError || !adminRow) {
+        await supabase.auth.signOut();
+        setAuthError(
+          permissionError
+            ? 'Could not verify administrator access. Apply the secure Supabase schema and try again.'
+            : 'This account is not authorized as an administrator.'
+        );
+        return;
+      }
+
+      supabase.auth.setAdminSession(true);
+      if (!(await refreshFromSupabase())) {
+        await supabase.auth.signOut();
+        clearPrivateVotingData();
+        setAuthError(
+          dbError || 'Could not load protected website data. Check the Supabase schema and connection.'
+        );
+        return;
       }
       setAuthed(true);
-      setAuthError('');
-      setPasscode('');
-    } else {
-      setAuthError('Invalid administrator passcode. Please try again.');
+      setPassword('');
+    } catch (error) {
+      await supabase.auth.signOut();
+      setAuthError(error?.message || 'Sign-in failed. Please try again.');
+    } finally {
+      setIsLoggingIn(false);
     }
   };
 
-  const handleLogout = () => {
-    try {
-      sessionStorage.removeItem(ADMIN_SESSION_KEY);
-    } catch {
-      // ignore
-    }
+  const handleLogout = async () => {
     setAuthed(false);
+    clearPrivateVotingData();
+    if (supabase) {
+      const { error } = await supabase.auth.signOut();
+      if (error) {
+        setAuthError('Signed out locally, but Supabase could not revoke the session.');
+      }
+    }
   };
 
   const handleCandidateFileUpload = (index, e) => {
@@ -379,6 +432,14 @@ export default function Admin() {
           src: homeAboutForm.heroVisualSrc,
         },
       },
+      announcement: {
+        ...prev.announcement,
+        enabled: homeAboutForm.announcementEnabled,
+        news: homeAboutForm.announcementNews
+          .split(/\r?\n/)
+          .map((item) => item.trim())
+          .filter(Boolean),
+      },
       about: {
         ...prev.about,
         heading: homeAboutForm.aboutHeading,
@@ -537,31 +598,54 @@ export default function Admin() {
               <form onSubmit={handleLogin} className="mt-6 space-y-4">
                 <div>
                   <label
-                    htmlFor="admin-passcode"
+                    htmlFor="admin-email"
                     className="block text-sm font-semibold text-navy"
                   >
-                    Administrator Passcode
+                    Administrator Email
+                  </label>
+                  <input
+                    id="admin-email"
+                    type="email"
+                    autoComplete="username"
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      setAuthError('');
+                    }}
+                    placeholder="admin@example.com"
+                    className={inputClass}
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="admin-password"
+                    className="block text-sm font-semibold text-navy"
+                  >
+                    Administrator Password
                   </label>
                   <div className="relative mt-1.5">
                     <input
-                      id="admin-passcode"
-                      type={showPasscode ? 'text' : 'password'}
-                      value={passcode}
+                      id="admin-password"
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete="current-password"
+                      value={password}
                       onChange={(e) => {
-                        setPasscode(e.target.value);
+                        setPassword(e.target.value);
                         setAuthError('');
                       }}
-                      placeholder="Enter passcode"
+                      placeholder="Enter your Supabase Auth password"
                       className={cn(inputClass, 'mt-0 pr-11')}
                       required
                     />
                     <button
                       type="button"
-                      onClick={() => setShowPasscode((prev) => !prev)}
-                      aria-label={showPasscode ? 'Hide passcode' : 'Show passcode'}
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-1 text-slate-muted hover:text-navy cursor-pointer"
                     >
-                      {showPasscode ? (
+                      {showPassword ? (
                         <EyeOff className="h-4 w-4" aria-hidden="true" />
                       ) : (
                         <Eye className="h-4 w-4" aria-hidden="true" />
@@ -576,20 +660,23 @@ export default function Admin() {
                   </p>
                 )}
 
-                <Button type="submit" variant="primary" className="w-full">
-                  Sign In to Dashboard
-                </Button>
-
-                {!import.meta.env.VITE_ADMIN_PASSCODE && (
+                {!isSupabaseConfigured && (
                   <p className="rounded border border-border bg-cream px-3 py-2 text-xs text-slate-muted">
-                    Default local passcode:{' '}
-                    <code className="font-mono font-semibold text-navy">
-                      YFVB@2026
-                    </code>{' '}
-                    (set <code className="font-mono">VITE_ADMIN_PASSCODE</code> in{' '}
-                    <code className="font-mono">.env</code> to customize).
+                    Configure the Supabase project URL and public key before signing in.
                   </p>
                 )}
+
+                <Button
+                  type="submit"
+                  variant="primary"
+                  className="w-full"
+                  disabled={!isSupabaseConfigured || isLoggingIn}
+                >
+                  {isLoggingIn ? 'Signing In…' : 'Sign In to Dashboard'}
+                </Button>
+                <p className="text-xs text-slate-muted">
+                  Access is granted only to accounts added to the Supabase administrator allow-list.
+                </p>
               </form>
             </div>
           </div>
@@ -656,6 +743,15 @@ export default function Admin() {
           </div>
         </div>
       </section>
+
+      {dbError && (
+        <div
+          role="alert"
+          className="container-site mt-4 rounded-md border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800"
+        >
+          Supabase sync error: {dbError}
+        </div>
+      )}
 
       {/* Main Dashboard Layout */}
       <section className="section-pad bg-cream">
@@ -1768,6 +1864,44 @@ export default function Admin() {
                     onChange={(e) =>
                       setHomeAboutForm((p) => ({ ...p, aboutImage: e.target.value }))
                     }
+                    className={inputClass}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-4 rounded-lg border border-border bg-cream p-5">
+                <label className="inline-flex items-center gap-3 text-sm font-bold text-navy">
+                  <input
+                    type="checkbox"
+                    checked={homeAboutForm.announcementEnabled}
+                    onChange={(e) =>
+                      setHomeAboutForm((p) => ({
+                        ...p,
+                        announcementEnabled: e.target.checked,
+                      }))
+                    }
+                    className="h-4 w-4 accent-green"
+                  />
+                  Show homepage voting and news ticker
+                </label>
+                <p className="text-xs leading-relaxed text-slate-muted">
+                  Voting status updates automatically from the voting controls. Add
+                  one latest-news item per line; multiple items rotate on the homepage.
+                </p>
+                <div>
+                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-muted">
+                    Latest News
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={homeAboutForm.announcementNews}
+                    onChange={(e) =>
+                      setHomeAboutForm((p) => ({
+                        ...p,
+                        announcementNews: e.target.value,
+                      }))
+                    }
+                    placeholder="Enter one news headline per line"
                     className={inputClass}
                   />
                 </div>

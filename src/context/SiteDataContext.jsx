@@ -50,6 +50,11 @@ function normalizePoll(poll) {
   };
 }
 
+function getErrorMessage(error) {
+  if (typeof error === 'string') return error;
+  return error?.message || error?.details || 'Supabase request failed.';
+}
+
 function loadInitialData() {
   if (typeof window === 'undefined') return DEFAULT_DATA;
   try {
@@ -77,10 +82,17 @@ function loadInitialData() {
       voting: {
         ...DEFAULT_DATA.voting,
         ...(parsed.voting || {}),
-        registeredEmails: Array.isArray(parsed.voting?.registeredEmails)
-          ? parsed.voting.registeredEmails
-          : DEFAULT_DATA.voting.registeredEmails,
-        polls: (parsed.voting?.polls || DEFAULT_DATA.voting.polls).map(normalizePoll),
+        registeredEmails: [],
+        polls: (parsed.voting?.polls || DEFAULT_DATA.voting.polls).map((poll) =>
+          normalizePoll({
+            ...poll,
+            votedEmails: {},
+            options: (poll.options || []).map((option) => ({
+              ...option,
+              votes: parsed.voting?.showResults ? option.votes : 0,
+            })),
+          })
+        ),
       },
     };
   } catch {
@@ -104,12 +116,39 @@ export function SiteDataProvider({ children }) {
   const [data, setData] = useState(loadInitialData);
   const [votedPolls, setVotedPolls] = useState(loadVotedMap);
   const [dbSynced, setDbSynced] = useState(false);
+  const [dbError, setDbError] = useState('');
 
   const persistLocal = useCallback((next) => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+      const safeData = {
+        ...next,
+        voting: {
+          ...next.voting,
+          registeredEmails: [],
+          polls: (next.voting?.polls || []).map((poll) => ({
+            ...poll,
+            votedEmails: {},
+            options: (poll.options || []).map((option) => ({
+              ...option,
+              votes: next.voting?.showResults ? option.votes : 0,
+            })),
+          })),
+        },
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(safeData));
     } catch {
       // ignore storage quota errors
+    }
+  }, []);
+
+  const trackWrite = useCallback(async (request) => {
+    try {
+      const { error } = await request;
+      setDbError(error ? getErrorMessage(error) : '');
+      return !error;
+    } catch (error) {
+      setDbError(getErrorMessage(error));
+      return false;
     }
   }, []);
 
@@ -117,7 +156,7 @@ export function SiteDataProvider({ children }) {
     if (!supabase) return;
     const { polls: _polls, registeredEmails: _emails, ...votingConfig } =
       nextData.voting || {};
-    await supabase.from('site_state').upsert({
+    const { error } = await supabase.from('site_state').upsert({
       id: 'main',
       config: {
         site: nextData.site,
@@ -131,59 +170,82 @@ export function SiteDataProvider({ children }) {
       },
       updated_at: new Date().toISOString(),
     });
+    setDbError(error ? getErrorMessage(error) : '');
+    return !error;
   }, []);
 
   const refreshFromSupabase = useCallback(async () => {
-    if (!supabase) return;
+    if (!supabase) return false;
+    setDbError('');
     try {
-      const [
-        { data: stateRow },
-        { data: pollRows },
-        { data: optionRows },
-        { data: voterRows },
-        { data: emailVoteRows },
-      ] = await Promise.all([
+      const isAdmin = supabase.auth.isAdminSession;
+      const publicResults = await Promise.all([
         supabase.from('site_state').select('*').eq('id', 'main').maybeSingle(),
         supabase
           .from('voting_polls')
           .select('*')
           .order('created_at', { ascending: false }),
         supabase
-          .from('voting_options')
+          .from(isAdmin ? 'voting_options' : 'voting_options_public')
           .select('*')
           .order('sort_order', { ascending: true }),
-        supabase.from('registered_voters').select('email'),
-        supabase.from('poll_email_votes').select('poll_id, email, option_id'),
       ]);
+
+      const publicError = publicResults.find((result) => result.error)?.error;
+      if (publicError) throw new Error(getErrorMessage(publicError));
+
+      const [stateResult, pollsResult, optionsResult] = publicResults;
+      const privateResults = isAdmin
+        ? await Promise.all([
+            supabase.from('registered_voters').select('email'),
+            supabase.from('poll_email_votes').select('poll_id, email, option_id'),
+          ])
+        : [{ data: [] }, { data: [] }];
+      const privateError = privateResults.find((result) => result.error)?.error;
+      if (privateError) throw new Error(getErrorMessage(privateError));
+
+      const stateRow = stateResult.data;
+      const pollRows = pollsResult.data;
+      const optionRows = optionsResult.data;
+      const voterRows = privateResults[0].data;
+      const emailVoteRows = privateResults[1].data;
 
       // Seed initial defaults on first boot if site_state is empty
       if (!stateRow) {
-        await syncConfigToSupabase(DEFAULT_DATA);
-        for (const p of DEFAULT_DATA.voting.polls) {
-          await supabase.from('voting_polls').upsert({
-            id: p.id,
-            event_id: p.eventId,
-            event_name: p.eventName,
-            question: p.question,
-            status: p.status,
-            allow_multiple_votes: p.allowMultipleVotes !== false,
-            require_registered_email: Boolean(p.requireRegisteredEmail),
-          });
-          for (let i = 0; i < p.options.length; i++) {
-            const opt = p.options[i];
-            await supabase.from('voting_options').upsert({
-              id: opt.id,
-              poll_id: p.id,
-              name: opt.name,
-              subtitle: opt.subtitle || '',
-              photo: opt.photo || null,
-              votes: opt.votes || 0,
-              sort_order: i,
+        if (isAdmin) {
+        if (!(await syncConfigToSupabase(DEFAULT_DATA))) {
+          throw new Error('Could not initialize the website configuration in Supabase.');
+        }
+          for (const poll of DEFAULT_DATA.voting.polls) {
+            const { error: pollError } = await supabase.from('voting_polls').upsert({
+              id: poll.id,
+              event_id: poll.eventId,
+              event_name: poll.eventName,
+              question: poll.question,
+              status: poll.status,
+              allow_multiple_votes: poll.allowMultipleVotes !== false,
+              require_registered_email: Boolean(poll.requireRegisteredEmail),
             });
+            if (pollError) throw new Error(getErrorMessage(pollError));
+            for (let index = 0; index < poll.options.length; index += 1) {
+              const option = poll.options[index];
+              const { error: optionError } = await supabase
+                .from('voting_options')
+                .upsert({
+                  id: option.id,
+                  poll_id: poll.id,
+                  name: option.name,
+                  subtitle: option.subtitle || '',
+                  photo: option.photo || null,
+                  votes: option.votes || 0,
+                  sort_order: index,
+                });
+              if (optionError) throw new Error(getErrorMessage(optionError));
+            }
           }
         }
         setDbSynced(true);
-        return;
+        return true;
       }
 
       const cfg = stateRow.config || {};
@@ -236,8 +298,11 @@ export function SiteDataProvider({ children }) {
         return next;
       });
       setDbSynced(true);
-    } catch {
-      // Keep local fallback if Supabase request fails
+      return true;
+    } catch (error) {
+      setDbError(getErrorMessage(error));
+      setDbSynced(false);
+      return false;
     }
   }, [persistLocal, syncConfigToSupabase]);
 
@@ -315,11 +380,11 @@ export function SiteDataProvider({ children }) {
       });
 
       if (supabase && toInsert.length > 0) {
-        supabase.from('registered_voters').upsert(toInsert).then(() => {});
+        trackWrite(supabase.from('registered_voters').upsert(toInsert));
       }
       return addedCount;
     },
-    [updateSection]
+    [trackWrite, updateSection]
   );
 
   const removeRegisteredEmail = useCallback(
@@ -332,10 +397,10 @@ export function SiteDataProvider({ children }) {
         ),
       }));
       if (supabase) {
-        supabase.from('registered_voters').delete().eq('email', target).then(() => {});
+        trackWrite(supabase.from('registered_voters').delete().eq('email', target));
       }
     },
-    [updateSection]
+    [trackWrite, updateSection]
   );
 
   const clearRegisteredEmails = useCallback(() => {
@@ -344,64 +409,66 @@ export function SiteDataProvider({ children }) {
       registeredEmails: [],
     }));
     if (supabase) {
-      supabase.from('registered_voters').delete().neq('email', '').then(() => {});
+      trackWrite(supabase.from('registered_voters').delete().neq('email', ''));
     }
-  }, [updateSection]);
+  }, [trackWrite, updateSection]);
+
+  const clearPrivateVotingData = useCallback(() => {
+    setData((prev) => {
+      const next = {
+        ...prev,
+        voting: {
+          ...prev.voting,
+          registeredEmails: [],
+          polls: (prev.voting.polls || []).map((poll) => ({
+            ...poll,
+            votedEmails: {},
+            options: (poll.options || []).map((option) => ({
+              ...option,
+              votes: prev.voting.showResults ? option.votes : 0,
+            })),
+          })),
+        },
+      };
+      persistLocal(next);
+      return next;
+    });
+  }, [persistLocal]);
 
   const castVote = useCallback(
-    (pollId, optionId, voterEmail = '') => {
+    async (pollId, optionId) => {
       if (!data.voting?.votingEnabled) return { ok: false, reason: 'disabled' };
       const targetPoll = data.voting?.polls?.find((p) => p.id === pollId);
       if (!targetPoll || targetPoll.status !== 'open') {
         return { ok: false, reason: 'closed' };
       }
 
-      if (targetPoll.requireRegisteredEmail) {
-        const cleanEmail = voterEmail.trim().toLowerCase();
-        const registeredSet = new Set(data.voting?.registeredEmails || []);
-        if (!cleanEmail || !registeredSet.has(cleanEmail)) {
-          return { ok: false, reason: 'not_registered' };
-        }
-        if (targetPoll.votedEmails && targetPoll.votedEmails[cleanEmail]) {
-          return { ok: false, reason: 'already_voted' };
-        }
-
-        setData((prev) => {
-          const nextPolls = prev.voting.polls.map((poll) => {
-            if (poll.id !== pollId || poll.status !== 'open') return poll;
-            if (poll.votedEmails && poll.votedEmails[cleanEmail]) return poll;
-            return {
-              ...poll,
-              votedEmails: {
-                ...(poll.votedEmails || {}),
-                [cleanEmail]: optionId,
-              },
-              options: poll.options.map((opt) =>
-                opt.id === optionId ? { ...opt, votes: (opt.votes || 0) + 1 } : opt
-              ),
-            };
-          });
-          const next = { ...prev, voting: { ...prev.voting, polls: nextPolls } };
-          persistLocal(next);
-          return next;
-        });
-
-        if (supabase) {
-          supabase
-            .rpc('cast_poll_vote', {
-              p_poll_id: pollId,
-              p_option_id: optionId,
-              p_voter_email: cleanEmail,
-            })
-            .then(() => refreshFromSupabase());
-        }
-
-        return { ok: true };
+      if (targetPoll.requireRegisteredEmail && !supabase) {
+        return { ok: false, reason: 'backend_required' };
       }
 
       const existingEntry = votedPolls[pollId];
-      if (!targetPoll.allowMultipleVotes && existingEntry) {
+      if (
+        !targetPoll.requireRegisteredEmail &&
+        !targetPoll.allowMultipleVotes &&
+        existingEntry
+      ) {
         return { ok: false, reason: 'already_voted' };
+      }
+
+      if (supabase) {
+        const { data: result, error } = await supabase.rpc('cast_poll_vote', {
+          p_poll_id: pollId,
+          p_option_id: optionId,
+        });
+        if (error) {
+          return {
+            ok: false,
+            reason: 'server_error',
+            message: getErrorMessage(error),
+          };
+        }
+        if (!result?.ok) return result || { ok: false, reason: 'server_error' };
       }
 
       setData((prev) => {
@@ -419,41 +486,33 @@ export function SiteDataProvider({ children }) {
         return next;
       });
 
-      setVotedPolls((prev) => {
-        const prevPollCounts =
-          typeof prev[pollId] === 'object' && prev[pollId] !== null
-            ? prev[pollId]
-            : {};
-        const next = {
-          ...prev,
-          [pollId]: {
-            ...prevPollCounts,
-            [optionId]: (prevPollCounts[optionId] || 0) + 1,
-          },
-        };
-        try {
-          localStorage.setItem(VOTED_KEY, JSON.stringify(next));
-        } catch {
-          // ignore
-        }
-        return next;
-      });
-
-      if (supabase) {
-        supabase
-          .rpc('cast_poll_vote', {
-            p_poll_id: pollId,
-            p_option_id: optionId,
-            p_voter_email: null,
-          })
-          .then(() => refreshFromSupabase());
+      if (!targetPoll.requireRegisteredEmail) {
+        setVotedPolls((prev) => {
+          const prevPollCounts =
+            typeof prev[pollId] === 'object' && prev[pollId] !== null
+              ? prev[pollId]
+              : {};
+          const next = {
+            ...prev,
+            [pollId]: {
+              ...prevPollCounts,
+              [optionId]: (prevPollCounts[optionId] || 0) + 1,
+            },
+          };
+          try {
+            localStorage.setItem(VOTED_KEY, JSON.stringify(next));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
       }
 
+      if (supabase) await refreshFromSupabase();
       return { ok: true };
     },
     [
       data.voting?.polls,
-      data.voting?.registeredEmails,
       data.voting?.votingEnabled,
       persistLocal,
       refreshFromSupabase,
@@ -516,9 +575,14 @@ export function SiteDataProvider({ children }) {
             allow_multiple_votes: newPoll.allowMultipleVotes,
             require_registered_email: newPoll.requireRegisteredEmail,
           })
-          .then(() =>
-            supabase.from('voting_options').insert(
-              newPoll.options.map((opt, idx) => ({
+          .then(async (result) => {
+            if (result.error) {
+              setDbError(getErrorMessage(result.error));
+              return;
+            }
+            await trackWrite(
+              supabase.from('voting_options').insert(
+                newPoll.options.map((opt, idx) => ({
                 id: opt.id,
                 poll_id: newPoll.id,
                 name: opt.name,
@@ -526,14 +590,15 @@ export function SiteDataProvider({ children }) {
                 photo: opt.photo || null,
                 votes: 0,
                 sort_order: idx,
-              }))
-            )
-          );
+                }))
+              )
+            );
+          });
       }
 
       return id;
     },
-    [updateSection]
+    [trackWrite, updateSection]
   );
 
   const addPollOption = useCallback(
@@ -555,9 +620,8 @@ export function SiteDataProvider({ children }) {
       }));
 
       if (supabase) {
-        supabase
-          .from('voting_options')
-          .insert({
+        trackWrite(
+          supabase.from('voting_options').insert({
             id: optId,
             poll_id: pollId,
             name,
@@ -566,10 +630,10 @@ export function SiteDataProvider({ children }) {
             votes: 0,
             sort_order: 99,
           })
-          .then(() => {});
+        );
       }
     },
-    [updateSection]
+    [trackWrite, updateSection]
   );
 
   const removePollOption = useCallback(
@@ -587,10 +651,10 @@ export function SiteDataProvider({ children }) {
       }));
 
       if (supabase) {
-        supabase.from('voting_options').delete().eq('id', optionId).then(() => {});
+        trackWrite(supabase.from('voting_options').delete().eq('id', optionId));
       }
     },
-    [updateSection]
+    [trackWrite, updateSection]
   );
 
   const toggleAllowMultiple = useCallback(
@@ -606,14 +670,15 @@ export function SiteDataProvider({ children }) {
       }));
 
       if (supabase) {
-        supabase
-          .from('voting_polls')
-          .update({ allow_multiple_votes: nextVal })
-          .eq('id', pollId)
-          .then(() => {});
+        trackWrite(
+          supabase
+            .from('voting_polls')
+            .update({ allow_multiple_votes: nextVal })
+            .eq('id', pollId)
+        );
       }
     },
-    [updateSection]
+    [trackWrite, updateSection]
   );
 
   const toggleRequireRegisteredEmail = useCallback(
@@ -629,14 +694,15 @@ export function SiteDataProvider({ children }) {
       }));
 
       if (supabase) {
-        supabase
-          .from('voting_polls')
-          .update({ require_registered_email: nextVal })
-          .eq('id', pollId)
-          .then(() => {});
+        trackWrite(
+          supabase
+            .from('voting_polls')
+            .update({ require_registered_email: nextVal })
+            .eq('id', pollId)
+        );
       }
     },
-    [updateSection]
+    [trackWrite, updateSection]
   );
 
   const togglePollStatus = useCallback(
@@ -652,14 +718,15 @@ export function SiteDataProvider({ children }) {
       }));
 
       if (supabase) {
-        supabase
-          .from('voting_polls')
-          .update({ status: nextStatus })
-          .eq('id', pollId)
-          .then(() => {});
+        trackWrite(
+          supabase
+            .from('voting_polls')
+            .update({ status: nextStatus })
+            .eq('id', pollId)
+        );
       }
     },
-    [updateSection]
+    [trackWrite, updateSection]
   );
 
   const resetPollVotes = useCallback(
@@ -688,13 +755,17 @@ export function SiteDataProvider({ children }) {
       });
 
       if (supabase) {
-        Promise.all([
-          supabase.from('voting_options').update({ votes: 0 }).eq('poll_id', pollId),
-          supabase.from('poll_email_votes').delete().eq('poll_id', pollId),
-        ]);
+        trackWrite(
+          Promise.all([
+            supabase.from('voting_options').update({ votes: 0 }).eq('poll_id', pollId),
+            supabase.from('poll_email_votes').delete().eq('poll_id', pollId),
+          ]).then((results) => ({
+            error: results.find((result) => result.error)?.error || null,
+          }))
+        );
       }
     },
-    [updateSection]
+    [trackWrite, updateSection]
   );
 
   const deletePoll = useCallback(
@@ -705,10 +776,10 @@ export function SiteDataProvider({ children }) {
       }));
 
       if (supabase) {
-        supabase.from('voting_polls').delete().eq('id', pollId).then(() => {});
+        trackWrite(supabase.from('voting_polls').delete().eq('id', pollId));
       }
     },
-    [updateSection]
+    [trackWrite, updateSection]
   );
 
   const resetAllToDefaults = useCallback(() => {
@@ -745,6 +816,9 @@ export function SiteDataProvider({ children }) {
         votedPolls,
         isSupabaseConfigured,
         dbSynced,
+        dbError,
+        refreshFromSupabase,
+        clearPrivateVotingData,
         updateSection,
         updateVotingConfig,
         addRegisteredEmails,

@@ -1,13 +1,12 @@
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Calendar, MapPin } from 'lucide-react';
+import { RotateCw } from 'lucide-react';
 import { PageTransition } from '../components/layout/PageTransition';
 import { Button } from '../components/ui/Button';
 import { PhotoGallery } from '../components/ui/Gallery';
-import { Logo } from '../components/ui/Logo';
 import { PatternBackdrop } from '../components/ui/PatternBackdrop';
 import { Reveal, RevealGroup, RevealItem } from '../components/ui/Reveal';
 import { SectionHeading } from '../components/ui/SectionHeading';
-import { StatusBadge } from '../components/ui/StatusBadge';
 import { FocusCard } from '../components/cards/FocusCard';
 import { EventVotingSection } from '../components/features/EventVotingSection';
 import { useSiteData } from '../context/SiteDataContext';
@@ -15,11 +14,35 @@ import { usePageMeta } from '../hooks/usePageMeta';
 
 export default function Home() {
   const { data } = useSiteData();
-  const { site, home, about, initiatives, events, gallery, voting } = data;
-  const { hero, initiativesSection, featuredEventSection, ctaBand } = home;
+  const { home, about, initiatives, gallery, voting } = data;
+  const { hero, initiativesSection, ctaBand, announcement } = home;
   const { vision, mission, objectives } = about;
-  const { officialEvent } = events;
   const { organizationGallery } = gallery;
+  const [activeNewsIndex, setActiveNewsIndex] = useState(0);
+  const newsItems = (Array.isArray(announcement?.news) ? announcement.news : [])
+    .filter((item) => typeof item === 'string')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  const hasOpenPoll = (voting.polls || []).some((poll) => poll.status === 'open');
+  const votingIsLive = voting.votingEnabled !== false && hasOpenPoll;
+  const activeNews = newsItems.length
+    ? newsItems[activeNewsIndex % newsItems.length]
+    : 'Follow us for the latest updates.';
+
+  useEffect(() => {
+    if (
+      newsItems.length < 2 ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return undefined;
+    }
+
+    const timer = window.setInterval(() => {
+      setActiveNewsIndex((current) => (current + 1) % newsItems.length);
+    }, 6000);
+
+    return () => window.clearInterval(timer);
+  }, [newsItems.length]);
 
   usePageMeta({
     title: 'Home',
@@ -29,12 +52,58 @@ export default function Home() {
 
   return (
     <PageTransition>
-      {/* 1. Clean Editorial Hero on Cream + Ribbon Theme (no curve graphics or Youth Parliament photo) */}
-      <section className="theme-backdrop relative overflow-hidden border-b border-border pt-14 pb-28 md:pt-20 md:pb-36 lg:pt-24 lg:pb-40">
+      {announcement?.enabled !== false && (
+        <div className="border-b border-border bg-ivory">
+          <div className="container-site flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-navy">
+              <RotateCw
+                className="h-4 w-4 text-saffron motion-safe:animate-spin"
+                aria-hidden="true"
+              />
+              <span>Latest Updates</span>
+            </div>
+            <span
+              className={`inline-flex items-center gap-2 rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-wide ${
+                votingIsLive
+                  ? 'bg-green/10 text-green'
+                  : 'bg-slate-muted/10 text-slate-muted'
+              }`}
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  votingIsLive
+                    ? 'bg-green motion-safe:animate-pulse'
+                    : 'bg-slate-muted'
+                }`}
+                aria-hidden="true"
+              />
+              {votingIsLive ? 'Voting is live' : 'Voting is not live'}
+            </span>
+            <p className="min-w-0 flex-1 text-sm font-medium text-charcoal">
+              {activeNews}
+            </p>
+            <Link
+              to="/voting"
+              className="text-xs font-bold text-navy underline underline-offset-4 hover:text-saffron"
+            >
+              Voting details
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {/* 1. Homepage Hero */}
+      <section className="relative isolate overflow-hidden border-b border-border bg-cream">
+        <img
+          src={hero.visual?.src || '/images/bsyfvb.jpg'}
+          alt={hero.visual?.alt || ''}
+          className="absolute inset-0 -z-20 h-full w-full object-cover object-[75%_center] lg:object-[80%_center]"
+          fetchPriority="high"
+        />
+        <div className="absolute inset-0 -z-10 bg-gradient-to-r from-cream via-cream/70 to-transparent" />
         <div className="container-site relative z-10">
-          <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
-            {/* Left Editorial Typography */}
-            <div className="lg:col-span-7">
+          <div className="flex min-h-[430px] items-center py-14 md:min-h-[500px] md:py-20">
+            <div className="max-w-2xl">
               <div className="mb-5 inline-flex items-center gap-2.5 text-[11px] font-bold uppercase tracking-[0.18em] text-navy">
                 <span
                   className="inline-block h-[2px] w-7 bg-saffron"
@@ -69,69 +138,6 @@ export default function Home() {
                 >
                   {hero.secondaryCta.label}
                 </Button>
-              </div>
-            </div>
-
-            {/* Right Institutional Identity & Official Event Briefing Card */}
-            <div className="lg:col-span-5">
-              <div className="rounded-lg border border-border bg-ivory/95 p-6 md:p-7 shadow-card">
-                <div className="flex items-center gap-4 border-b border-border pb-5">
-                  <Logo variant="light-bg" sizeClass="h-14 md:h-16" />
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-muted">
-                      National Youth Initiative
-                    </p>
-                    <p className="mt-0.5 font-display text-lg font-extrabold text-navy">
-                      {site.name}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="pt-5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold uppercase tracking-[0.15em] text-slate-muted">
-                      Flagship Session
-                    </span>
-                    <StatusBadge label={officialEvent.statusBadge} />
-                  </div>
-
-                  <h2 className="mt-3 font-display text-lg font-bold text-navy leading-snug">
-                    {officialEvent.fullName}
-                  </h2>
-
-                  <div className="mt-3 space-y-1.5 text-xs font-medium text-charcoal">
-                    <p className="flex items-center gap-2">
-                      <Calendar
-                        className="h-3.5 w-3.5 shrink-0 text-saffron"
-                        aria-hidden="true"
-                      />
-                      <span>{officialEvent.dates}</span>
-                    </p>
-                    <p className="flex items-center gap-2">
-                      <MapPin
-                        className="h-3.5 w-3.5 shrink-0 text-green"
-                        aria-hidden="true"
-                      />
-                      <span>{officialEvent.venueFull}</span>
-                    </p>
-                  </div>
-
-                  <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-                    <Link
-                      to="/events"
-                      className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-navy hover:text-saffron transition-colors"
-                    >
-                      <span>View Event Details</span>
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Link>
-                    <Link
-                      to="/voting"
-                      className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-green hover:underline underline-offset-4"
-                    >
-                      <span>Event Voting</span>
-                    </Link>
-                  </div>
-                </div>
               </div>
             </div>
           </div>
@@ -223,96 +229,9 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 4. Flagship Official Event in Midnight Navy */}
-      <section className="relative overflow-hidden bg-navy py-16 md:py-24 text-white">
-        <PatternBackdrop className="text-white" opacityClass="opacity-[0.055]" />
-
-        <div className="container-site relative z-10">
-          <Reveal>
-            <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
-              <div className="lg:col-span-7">
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-saffron">
-                    {featuredEventSection.kicker}
-                  </span>
-                  <StatusBadge
-                    label={officialEvent.statusBadge}
-                    variant="dark"
-                  />
-                </div>
-
-                <h2 className="mt-4 font-display text-2xl sm:text-3xl md:text-4xl font-bold text-white">
-                  {officialEvent.fullName}
-                </h2>
-
-                <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2.5 text-sm md:text-base font-medium text-white/90">
-                  <span className="inline-flex items-center gap-2">
-                    <Calendar
-                      className="h-4 w-4 text-saffron"
-                      aria-hidden="true"
-                    />
-                    <span>{officialEvent.dates}</span>
-                  </span>
-                  <span className="inline-flex items-center gap-2">
-                    <MapPin
-                      className="h-4 w-4 text-saffron"
-                      aria-hidden="true"
-                    />
-                    <span>{officialEvent.venueFull}</span>
-                  </span>
-                </div>
-
-                <p className="mt-5 max-w-2xl text-sm md:text-base leading-relaxed text-white/80">
-                  {officialEvent.aboutParagraphs[0]}
-                </p>
-
-                <dl className="mt-7 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {officialEvent.informationRows.map((row) => (
-                    <div
-                      key={row.label}
-                      className="rounded-md border border-white/15 bg-white/5 px-4 py-3"
-                    >
-                      <dt className="text-[10px] font-bold uppercase tracking-[0.16em] text-saffron">
-                        {row.label}
-                      </dt>
-                      <dd className="mt-1 text-sm font-semibold text-white">
-                        {row.value}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-
-                <div className="mt-8">
-                  <Button
-                    to={featuredEventSection.ctaTo}
-                    variant="accent"
-                    size="lg"
-                    withArrow
-                  >
-                    {featuredEventSection.ctaLabel}
-                  </Button>
-                </div>
-              </div>
-
-              <div className="lg:col-span-5">
-                <div className="overflow-hidden rounded-lg border border-white/20 bg-ivory p-3 shadow-2xl">
-                  <img
-                    src={officialEvent.poster.src}
-                    alt={officialEvent.poster.alt}
-                    loading="lazy"
-                    decoding="async"
-                    className="mx-auto max-h-[470px] w-auto object-contain"
-                  />
-                </div>
-              </div>
-            </div>
-          </Reveal>
-        </div>
-      </section>
-
-      {/* 5. Event Voting Portal */}
+      {/* 4. Event Voting Portal */}
       {voting.showOnHome !== false && (
-        <section className="theme-backdrop section-pad border-b border-border pb-28 md:pb-36">
+        <section className="voting-backdrop section-pad border-b border-border pb-28 md:pb-36">
           <div className="container-site">
             <Reveal>
               <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
@@ -338,7 +257,7 @@ export default function Home() {
         </section>
       )}
 
-      {/* 6. Our Objectives Overview */}
+      {/* 5. Our Objectives Overview */}
       <section className="section-pad border-b border-border bg-ivory">
         <div className="container-site">
           <Reveal>
@@ -370,7 +289,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 7. Organization Gallery */}
+      {/* 6. Organization Gallery */}
       <section className="section-pad border-b border-border bg-cream">
         <div className="container-site">
           <Reveal>
@@ -391,7 +310,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 8. Call to Action Band */}
+      {/* 7. Call to Action Band */}
       <section className="relative overflow-hidden bg-navy py-16 md:py-20 text-white">
         <PatternBackdrop className="text-white" opacityClass="opacity-[0.055]" />
         <div className="container-site relative z-10 text-center">

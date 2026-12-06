@@ -131,6 +131,22 @@
   background-repeat: no-repeat;
 }
 
+.pattern-image-backdrop {
+  background-image: url('/images/yfvb-blue-pattern.png');
+  background-position: center;
+  background-repeat: repeat;
+}
+
+.voting-backdrop {
+  background-color: var(--color-cream);
+  background-image:
+    linear-gradient(rgba(252, 248, 240, 0.74), rgba(252, 248, 240, 0.74)),
+    url('/images/bsyfvb.jpg');
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }

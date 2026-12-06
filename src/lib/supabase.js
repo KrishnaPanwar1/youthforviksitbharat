@@ -3,16 +3,47 @@ const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 
+let accessToken = '';
+let adminSession = false;
+
 function buildHeaders(extra = {}) {
   const headers = {
     apikey: supabaseAnonKey,
     'Content-Type': 'application/json',
     ...extra,
   };
-  if (!supabaseAnonKey.startsWith('sb_publishable_')) {
+  if (accessToken) {
+    headers.Authorization = `Bearer ${accessToken}`;
+  } else if (!supabaseAnonKey.startsWith('sb_publishable_')) {
     headers.Authorization = `Bearer ${supabaseAnonKey}`;
   }
   return headers;
+}
+
+async function authRequest(path, payload, token = '') {
+  if (!isSupabaseConfigured) {
+    return { data: null, error: new Error('Supabase is not configured') };
+  }
+
+  try {
+    const headers = {
+      apikey: supabaseAnonKey,
+      'Content-Type': 'application/json',
+    };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch(`${supabaseUrl}/auth/v1${path}`, {
+      method: 'POST',
+      headers,
+      body: payload === undefined ? undefined : JSON.stringify(payload),
+    });
+    const text = await res.text();
+    const parsed = text ? JSON.parse(text) : null;
+    return res.ok
+      ? { data: parsed, error: null }
+      : { data: null, error: parsed || new Error(res.statusText) };
+  } catch (err) {
+    return { data: null, error: err };
+  }
 }
 
 class QueryBuilder {
@@ -127,6 +158,47 @@ class QueryBuilder {
 
 export const supabase = isSupabaseConfigured
   ? {
+      auth: {
+        get isAdminSession() {
+          return adminSession;
+        },
+        setAdminSession(value) {
+          adminSession = Boolean(value);
+        },
+        async signInWithPassword({ email, password }) {
+          const result = await authRequest('/token?grant_type=password', {
+            email,
+            password,
+          });
+          if (result.data?.access_token) {
+            accessToken = result.data.access_token;
+            adminSession = false;
+          }
+          return result;
+        },
+        async signInWithOtp({ email }) {
+          return authRequest('/otp', { email, create_user: true });
+        },
+        async verifyOtp({ email, token }) {
+          const result = await authRequest('/verify', {
+            email,
+            token,
+            type: 'email',
+          });
+          if (result.data?.access_token) {
+            accessToken = result.data.access_token;
+            adminSession = false;
+          }
+          return result;
+        },
+        async signOut() {
+          const token = accessToken;
+          accessToken = '';
+          adminSession = false;
+          if (!token) return { data: null, error: null };
+          return authRequest('/logout', undefined, token);
+        },
+      },
       from(table) {
         return new QueryBuilder(table);
       },

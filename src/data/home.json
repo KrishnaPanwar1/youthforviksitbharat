@@ -12,7 +12,14 @@
       "label": "Discover Our Work",
       "to": "/about"
     },
-    "visual": null
+    "visual": {
+      "src": "/images/bsyfvb.jpg",
+      "alt": "Parliament of India with the national tricolour"
+    }
+  },
+  "announcement": {
+    "enabled": true,
+    "news": []
   },
   "about": {
     "kicker": "About the Organization",

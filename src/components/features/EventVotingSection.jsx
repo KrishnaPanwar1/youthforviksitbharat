@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useSiteData } from '../../context/SiteDataContext';
 import { cn } from '../../lib/cn';
+import { supabase } from '../../lib/supabase';
 
 function getInitials(name = '') {
   const parts = name.trim().split(/\s+/).filter(Boolean);
@@ -116,12 +117,18 @@ export function EventVotingSection({ eventFilter = null }) {
 }
 
 function PollBallotCard({ poll }) {
-  const { data, votedPolls, castVote } = useSiteData();
+  const { votedPolls, castVote, isSupabaseConfigured } = useSiteData();
   const [emailInput, setEmailInput] = useState('');
+  const [otpInput, setOtpInput] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
   const [verifiedEmail, setVerifiedEmail] = useState('');
+  const [votedOptionId, setVotedOptionId] = useState('');
   const [emailError, setEmailError] = useState('');
+  const [voteError, setVoteError] = useState('');
+  const [isSendingOtp, setIsSendingOtp] = useState(false);
+  const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
+  const [isVoting, setIsVoting] = useState(false);
 
-  const registeredEmails = data.voting?.registeredEmails || [];
   const isRestricted = Boolean(poll.requireRegisteredEmail);
   const isOpen = poll.status === 'open';
   const multiVote = !isRestricted && poll.allowMultipleVotes !== false;
@@ -129,56 +136,108 @@ function PollBallotCard({ poll }) {
   const userPollVotes = votedPolls[poll.id] || {};
   const hasAnyPublicVote = Object.keys(userPollVotes).length > 0;
 
-  const votedOptionForEmail =
-    isRestricted && verifiedEmail
-      ? poll.votedEmails?.[verifiedEmail] || null
-      : null;
-
-  const handleVerifyEmail = (e) => {
+  const handleRequestOtp = async (e) => {
     e.preventDefault();
     const clean = emailInput.trim().toLowerCase();
     if (!clean || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
       setEmailError('Please enter a valid email address.');
-      setVerifiedEmail('');
+      return;
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      setEmailError('Secure voter verification is unavailable until Supabase is configured.');
       return;
     }
 
-    const isInDatabase = registeredEmails.some(
-      (reg) => reg.trim().toLowerCase() === clean
-    );
-    if (!isInDatabase) {
-      setEmailError(
-        'This email is not registered in the voter database. Only registered emails can vote in this section.'
-      );
-      setVerifiedEmail('');
-      return;
-    }
-
+    setIsSendingOtp(true);
     setEmailError('');
-    setVerifiedEmail(clean);
+    try {
+      const { error } = await supabase.auth.signInWithOtp({ email: clean });
+      if (error) {
+        setEmailError(error.message || 'Could not send the verification code.');
+        return;
+      }
+      setEmailInput(clean);
+      setOtpSent(true);
+    } finally {
+      setIsSendingOtp(false);
+    }
   };
 
-  const handleResetEmail = () => {
+  const handleVerifyOtp = async (e) => {
+    e.preventDefault();
+    const clean = emailInput.trim().toLowerCase();
+    const code = otpInput.trim();
+    if (!code) {
+      setEmailError('Enter the verification code sent to your email.');
+      return;
+    }
+
+    setIsVerifyingOtp(true);
+    setEmailError('');
+    try {
+      const { data: authData, error } = await supabase.auth.verifyOtp({
+        email: clean,
+        token: code,
+      });
+      if (error || !authData?.user) {
+        setEmailError(error?.message || 'Email verification failed.');
+        return;
+      }
+
+      const { data: existingVote, error: voteLookupError } = await supabase.rpc(
+        'get_my_poll_vote',
+        { p_poll_id: poll.id }
+      );
+      if (voteLookupError) {
+        await supabase.auth.signOut();
+        setEmailError('Could not check your ballot. Please try again later.');
+        return;
+      }
+
+      setVerifiedEmail((authData.user.email || clean).toLowerCase());
+      setVotedOptionId(existingVote || '');
+      setOtpInput('');
+    } finally {
+      setIsVerifyingOtp(false);
+    }
+  };
+
+  const handleResetEmail = async () => {
+    if (supabase) await supabase.auth.signOut();
     setVerifiedEmail('');
     setEmailInput('');
+    setOtpInput('');
+    setOtpSent(false);
+    setVotedOptionId('');
     setEmailError('');
+    setVoteError('');
   };
 
-  const handleCast = (optionId) => {
-    if (isRestricted) {
-      const res = castVote(poll.id, optionId, verifiedEmail);
-      if (!res?.ok) {
-        if (res?.reason === 'not_registered') {
-          setEmailError('This email is not in the registered voter list.');
-        } else if (res?.reason === 'already_voted') {
-          setEmailError(
-            'This email has already cast its 1 allowed vote in this poll.'
-          );
-        }
+  const handleCast = async (optionId) => {
+    setIsVoting(true);
+    setVoteError('');
+    try {
+      const result = await castVote(poll.id, optionId);
+      if (!result?.ok) {
+        const messages = {
+          already_voted: 'This account has already cast its allowed vote in this poll.',
+          auth_required: 'Verify your email before voting in this restricted poll.',
+          backend_required: 'Secure voting requires the configured Supabase service.',
+          closed: 'This poll is closed.',
+          disabled: 'Voting is currently disabled.',
+          email_unverified: 'Verify your email address before voting.',
+          invalid_option: 'That voting option is no longer available.',
+          not_registered: 'This verified email is not on the registered voter list.',
+        };
+        const message = messages[result?.reason] || result?.message || 'Your vote could not be recorded.';
+        if (isRestricted) setEmailError(message);
+        else setVoteError(message);
+        return;
       }
-      return;
+      if (isRestricted) setVotedOptionId(optionId);
+    } finally {
+      setIsVoting(false);
     }
-    castVote(poll.id, optionId);
   };
 
   return (
@@ -230,20 +289,24 @@ function PollBallotCard({ poll }) {
       {isRestricted && isOpen && (
         <div className="mt-5 rounded-md border border-navy/20 bg-cream p-4">
           {!verifiedEmail ? (
-            <form onSubmit={handleVerifyEmail} className="space-y-3">
+            <form
+              onSubmit={otpSent ? handleVerifyOtp : handleRequestOtp}
+              className="space-y-3"
+            >
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-navy">
                 <Mail className="h-3.5 w-3.5 text-saffron" aria-hidden="true" />
                 <span>Registered Voter Verification Required</span>
               </div>
               <p className="text-xs text-charcoal/85">
-                Enter your registered Gmail / email address to unlock voting. Only
-                emails added by the administration can cast 1 vote.
+                Verify ownership of your registered email. Only emails added by
+                the administration can cast one vote.
               </p>
               <div className="flex flex-col gap-2 sm:flex-row">
                 <input
                   type="email"
                   required
                   value={emailInput}
+                  disabled={otpSent || isSendingOtp || isVerifyingOtp}
                   onChange={(e) => {
                     setEmailInput(e.target.value);
                     setEmailError('');
@@ -253,11 +316,35 @@ function PollBallotCard({ poll }) {
                 />
                 <button
                   type="submit"
-                  className="shrink-0 rounded-md bg-navy px-4 py-2 text-xs font-bold text-white hover:bg-navy-light cursor-pointer"
+                  disabled={isSendingOtp || isVerifyingOtp}
+                  className="shrink-0 rounded-md bg-navy px-4 py-2 text-xs font-bold text-white hover:bg-navy-light disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
                 >
-                  Verify Email
+                  {otpSent
+                    ? isVerifyingOtp
+                      ? 'Verifying…'
+                      : 'Verify Code'
+                    : isSendingOtp
+                      ? 'Sending…'
+                      : 'Send Verification Code'}
                 </button>
               </div>
+              {otpSent && (
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    required
+                    value={otpInput}
+                    onChange={(e) => {
+                      setOtpInput(e.target.value);
+                      setEmailError('');
+                    }}
+                    placeholder="Enter the code sent to your email"
+                    className="flex-1 rounded-md border border-border-strong bg-white px-3.5 py-2 text-sm text-navy focus:border-navy focus:outline-none focus:ring-2 focus:ring-saffron/30"
+                  />
+                </div>
+              )}
               {emailError && (
                 <p role="alert" className="text-xs font-medium text-red-700">
                   {emailError}
@@ -273,7 +360,7 @@ function PollBallotCard({ poll }) {
                 />
                 <div className="text-xs">
                   <span className="font-bold text-navy">{verifiedEmail}</span>{' '}
-                  {votedOptionForEmail ? (
+                  {votedOptionId ? (
                     <span className="font-semibold text-charcoal">
                       — Vote recorded (1 of 1 allowed vote used).
                     </span>
@@ -301,15 +388,15 @@ function PollBallotCard({ poll }) {
         {poll.options.map((option) => {
           const displayName = option.name || option.label;
           const userCountForOption = isRestricted
-            ? votedOptionForEmail === option.id
+            ? votedOptionId === option.id
               ? 1
               : 0
             : userPollVotes[option.id] || 0;
           const isSelected = userCountForOption > 0;
 
           const canVote = isRestricted
-            ? isOpen && Boolean(verifiedEmail) && !votedOptionForEmail
-            : isOpen && (multiVote || !hasAnyPublicVote);
+            ? isOpen && Boolean(verifiedEmail) && !votedOptionId && !isVoting
+            : isOpen && (multiVote || !hasAnyPublicVote) && !isVoting;
 
           return (
             <div
@@ -374,7 +461,7 @@ function PollBallotCard({ poll }) {
 
                 <button
                   type="button"
-                  disabled={!canVote}
+                  disabled={!canVote || isVoting}
                   onClick={() => handleCast(option.id)}
                   className={cn(
                     'inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-bold transition-colors',
@@ -392,8 +479,14 @@ function PollBallotCard({ poll }) {
         })}
       </div>
 
+      {voteError && (
+        <p role="alert" className="mt-3 text-xs font-medium text-red-700">
+          {voteError}
+        </p>
+      )}
+
       <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3.5 text-xs text-slate-muted">
-        <span>Vote tallies are visible only to administration</span>
+        <span>Results are shown publicly only when published by administration</span>
         <span>
           {!isOpen
             ? 'Voting is closed'
