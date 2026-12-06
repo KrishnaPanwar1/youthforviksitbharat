@@ -5,13 +5,14 @@ import { PatternBackdrop } from '../components/ui/PatternBackdrop';
 import { Reveal, RevealGroup, RevealItem } from '../components/ui/Reveal';
 import { SectionHeading } from '../components/ui/SectionHeading';
 import { InitiativeCard } from '../components/cards/InitiativeCard';
-import initiativesData from '../data/initiatives.json';
+import { useSiteData } from '../context/SiteDataContext';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { useScrollSpy } from '../hooks/useScrollSpy';
 import { cn } from '../lib/cn';
 
 export default function Initiatives() {
-  const { page, sections } = initiativesData;
+  const { data } = useSiteData();
+  const { page, sections } = data.initiatives;
 
   usePageMeta({
     title: 'Initiatives',
@@ -34,7 +35,6 @@ export default function Initiatives() {
 
   return (
     <PageTransition>
-      {/* Page Header in Midnight Navy */}
       <section className="relative overflow-hidden border-b border-navy/15 bg-navy py-14 md:py-20 text-white">
         <PatternBackdrop className="text-white" opacityClass="opacity-[0.055]" />
         <div className="container-site relative z-10">
@@ -48,7 +48,6 @@ export default function Initiatives() {
         </div>
       </section>
 
-      {/* Sticky Section Anchor Bar */}
       <div className="sticky top-[61px] md:top-[65px] z-30 border-b border-border bg-ivory">
         <div className="container-site">
           <nav
@@ -78,7 +77,6 @@ export default function Initiatives() {
         </div>
       </div>
 
-      {/* Four Initiative Sections */}
       {sections.map((section, idx) => {
         const isCream = idx % 2 === 0;
 
@@ -125,7 +123,6 @@ export default function Initiatives() {
         );
       })}
 
-      {/* Midnight Navy Institutional CTA Band */}
       <section className="relative overflow-hidden bg-navy py-16 text-white">
         <PatternBackdrop className="text-white" opacityClass="opacity-[0.055]" />
         <div className="container-site relative z-10">

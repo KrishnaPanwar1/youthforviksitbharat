@@ -1,0 +1,579 @@
+import { useState } from 'react';
+import {
+  Award,
+  BarChart3,
+  CheckCircle2,
+  Clock,
+  Lock,
+  Mail,
+  Plus,
+  ShieldCheck,
+  Trophy,
+  User,
+  Vote,
+} from 'lucide-react';
+import { useSiteData } from '../../context/SiteDataContext';
+import { cn } from '../../lib/cn';
+
+function getInitials(name = '') {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'YV';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+export function EventVotingSection({ eventFilter = null }) {
+  const { data } = useSiteData();
+  const [viewMode, setViewMode] = useState('results');
+  const voting = data.voting || {};
+  const votingEnabled = voting.votingEnabled !== false;
+  const showResults = Boolean(voting.showResults);
+  const allPolls = voting.polls || [];
+  const polls = eventFilter
+    ? allPolls.filter(
+        (p) => p.eventId === eventFilter || p.eventName === eventFilter
+      )
+    : allPolls;
+
+  // State 1: Voting OFF and Results OFF -> "Voting Coming Soon"
+  if (!votingEnabled && !showResults) {
+    return (
+      <div className="rounded-lg border border-border bg-ivory px-6 py-12 text-center shadow-card">
+        <span className="mx-auto inline-flex h-12 w-12 items-center justify-center rounded-full border border-saffron/40 bg-saffron/12 text-navy">
+          <Clock className="h-6 w-6 text-saffron" aria-hidden="true" />
+        </span>
+        <h3 className="mt-4 font-display text-2xl font-bold text-navy">
+          {voting.comingSoonTitle || 'Voting Coming Soon'}
+        </h3>
+        <p className="mx-auto mt-2.5 max-w-lg text-sm md:text-base leading-relaxed text-charcoal/85">
+          {voting.comingSoonMessage ||
+            'Official event voting is currently closed and will open soon. Please check back for updates.'}
+        </p>
+      </div>
+    );
+  }
+
+  if (polls.length === 0) {
+    return (
+      <div className="rounded-lg border border-border bg-ivory p-8 text-center">
+        <p className="text-sm text-slate-muted">
+          No voting polls are currently published.
+        </p>
+      </div>
+    );
+  }
+
+  // State 2: Official Results Showcase
+  if (showResults && (!votingEnabled || viewMode === 'results')) {
+    return (
+      <div className="space-y-6">
+        {votingEnabled && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-navy/15 bg-navy px-5 py-3.5 text-white">
+            <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-saffron">
+              <BarChart3 className="h-4 w-4" aria-hidden="true" />
+              <span>Viewing Official Results</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setViewMode('ballot')}
+              className="rounded-md bg-saffron px-4 py-1.5 text-xs font-bold text-navy hover:bg-saffron-hover cursor-pointer"
+            >
+              Switch to Voting Ballot
+            </button>
+          </div>
+        )}
+
+        <PublishedResultsView polls={polls} />
+      </div>
+    );
+  }
+
+  // State 3: Active Voting Ballot Section
+  return (
+    <div className="space-y-8">
+      {showResults && votingEnabled && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-ivory px-5 py-3.5 shadow-subtle">
+          <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.14em] text-navy">
+            <Vote className="h-4 w-4 text-saffron" aria-hidden="true" />
+            <span>Voting Ballot Active</span>
+          </span>
+          <button
+            type="button"
+            onClick={() => setViewMode('results')}
+            className="inline-flex items-center gap-1.5 rounded-md bg-navy px-4 py-1.5 text-xs font-bold text-white hover:bg-navy-light cursor-pointer"
+          >
+            <BarChart3 className="h-3.5 w-3.5 text-saffron" aria-hidden="true" />
+            <span>View Official Results</span>
+          </button>
+        </div>
+      )}
+
+      {polls.map((poll) => (
+        <PollBallotCard key={poll.id} poll={poll} />
+      ))}
+    </div>
+  );
+}
+
+function PollBallotCard({ poll }) {
+  const { data, votedPolls, castVote } = useSiteData();
+  const [emailInput, setEmailInput] = useState('');
+  const [verifiedEmail, setVerifiedEmail] = useState('');
+  const [emailError, setEmailError] = useState('');
+
+  const registeredEmails = data.voting?.registeredEmails || [];
+  const isRestricted = Boolean(poll.requireRegisteredEmail);
+  const isOpen = poll.status === 'open';
+  const multiVote = !isRestricted && poll.allowMultipleVotes !== false;
+
+  const userPollVotes = votedPolls[poll.id] || {};
+  const hasAnyPublicVote = Object.keys(userPollVotes).length > 0;
+
+  const votedOptionForEmail =
+    isRestricted && verifiedEmail
+      ? poll.votedEmails?.[verifiedEmail] || null
+      : null;
+
+  const handleVerifyEmail = (e) => {
+    e.preventDefault();
+    const clean = emailInput.trim().toLowerCase();
+    if (!clean || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+      setEmailError('Please enter a valid email address.');
+      setVerifiedEmail('');
+      return;
+    }
+
+    const isInDatabase = registeredEmails.some(
+      (reg) => reg.trim().toLowerCase() === clean
+    );
+    if (!isInDatabase) {
+      setEmailError(
+        'This email is not registered in the voter database. Only registered emails can vote in this section.'
+      );
+      setVerifiedEmail('');
+      return;
+    }
+
+    setEmailError('');
+    setVerifiedEmail(clean);
+  };
+
+  const handleResetEmail = () => {
+    setVerifiedEmail('');
+    setEmailInput('');
+    setEmailError('');
+  };
+
+  const handleCast = (optionId) => {
+    if (isRestricted) {
+      const res = castVote(poll.id, optionId, verifiedEmail);
+      if (!res?.ok) {
+        if (res?.reason === 'not_registered') {
+          setEmailError('This email is not in the registered voter list.');
+        } else if (res?.reason === 'already_voted') {
+          setEmailError(
+            'This email has already cast its 1 allowed vote in this poll.'
+          );
+        }
+      }
+      return;
+    }
+    castVote(poll.id, optionId);
+  };
+
+  return (
+    <div className="rounded-lg border border-border bg-ivory p-6 md:p-7 shadow-card">
+      {/* Poll Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.15em] text-slate-muted">
+            <Vote className="h-3.5 w-3.5 text-saffron" aria-hidden="true" />
+            <span>{poll.eventName}</span>
+          </span>
+
+          {isRestricted ? (
+            <span className="inline-flex items-center gap-1 rounded border border-navy/25 bg-navy/8 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-navy">
+              <ShieldCheck className="h-3 w-3 text-saffron" aria-hidden="true" />
+              <span>Registered Email Only · 1 Vote</span>
+            </span>
+          ) : (
+            multiVote &&
+            isOpen && (
+              <span className="rounded border border-saffron/40 bg-saffron/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-navy">
+                Open Voting · Multiple Votes Allowed
+              </span>
+            )
+          )}
+        </div>
+
+        {isOpen ? (
+          <span className="inline-flex items-center gap-1.5 rounded bg-green/12 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-green">
+            <span
+              className="h-1.5 w-1.5 rounded-full bg-green animate-pulse"
+              aria-hidden="true"
+            />
+            <span>Voting Open</span>
+          </span>
+        ) : (
+          <span className="inline-flex items-center gap-1.5 rounded bg-lightgrey px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-charcoal">
+            <Lock className="h-3 w-3" aria-hidden="true" />
+            <span>Voting Closed</span>
+          </span>
+        )}
+      </div>
+
+      <h3 className="mt-4 font-display text-lg md:text-xl font-bold text-navy leading-snug">
+        {poll.question}
+      </h3>
+
+      {/* Registered Email Verification Gate (only shown when Admin turns Registered Email ON for this poll) */}
+      {isRestricted && isOpen && (
+        <div className="mt-5 rounded-md border border-navy/20 bg-cream p-4">
+          {!verifiedEmail ? (
+            <form onSubmit={handleVerifyEmail} className="space-y-3">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-navy">
+                <Mail className="h-3.5 w-3.5 text-saffron" aria-hidden="true" />
+                <span>Registered Voter Verification Required</span>
+              </div>
+              <p className="text-xs text-charcoal/85">
+                Enter your registered Gmail / email address to unlock voting. Only
+                emails added by the administration can cast 1 vote.
+              </p>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  type="email"
+                  required
+                  value={emailInput}
+                  onChange={(e) => {
+                    setEmailInput(e.target.value);
+                    setEmailError('');
+                  }}
+                  placeholder="Enter your registered email (e.g. name@gmail.com)"
+                  className="flex-1 rounded-md border border-border-strong bg-white px-3.5 py-2 text-sm text-navy focus:border-navy focus:outline-none focus:ring-2 focus:ring-saffron/30"
+                />
+                <button
+                  type="submit"
+                  className="shrink-0 rounded-md bg-navy px-4 py-2 text-xs font-bold text-white hover:bg-navy-light cursor-pointer"
+                >
+                  Verify Email
+                </button>
+              </div>
+              {emailError && (
+                <p role="alert" className="text-xs font-medium text-red-700">
+                  {emailError}
+                </p>
+              )}
+            </form>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <CheckCircle2
+                  className="h-4 w-4 shrink-0 text-green"
+                  aria-hidden="true"
+                />
+                <div className="text-xs">
+                  <span className="font-bold text-navy">{verifiedEmail}</span>{' '}
+                  {votedOptionForEmail ? (
+                    <span className="font-semibold text-charcoal">
+                      — Vote recorded (1 of 1 allowed vote used).
+                    </span>
+                  ) : (
+                    <span className="font-semibold text-green">
+                      — Verified! Select a candidate below to cast your 1 vote.
+                    </span>
+                  )}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={handleResetEmail}
+                className="text-xs font-semibold text-navy underline underline-offset-2 hover:text-saffron cursor-pointer"
+              >
+                Use another email
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Candidate / Option Cards */}
+      <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+        {poll.options.map((option) => {
+          const displayName = option.name || option.label;
+          const userCountForOption = isRestricted
+            ? votedOptionForEmail === option.id
+              ? 1
+              : 0
+            : userPollVotes[option.id] || 0;
+          const isSelected = userCountForOption > 0;
+
+          const canVote = isRestricted
+            ? isOpen && Boolean(verifiedEmail) && !votedOptionForEmail
+            : isOpen && (multiVote || !hasAnyPublicVote);
+
+          return (
+            <div
+              key={option.id}
+              className={cn(
+                'relative flex flex-col justify-between overflow-hidden rounded-lg border bg-white p-4 transition-all duration-150',
+                isSelected
+                  ? 'border-navy ring-1 ring-navy shadow-subtle'
+                  : 'border-border hover:border-navy/35'
+              )}
+            >
+              <div className="flex items-center gap-3.5">
+                {option.photo ? (
+                  <img
+                    src={option.photo}
+                    alt={displayName}
+                    className="h-14 w-14 shrink-0 rounded-full border border-border object-cover object-top"
+                  />
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-border bg-cream font-display text-sm font-bold text-navy"
+                  >
+                    {displayName ? (
+                      getInitials(displayName)
+                    ) : (
+                      <User className="h-5 w-5 text-navy" />
+                    )}
+                  </span>
+                )}
+
+                <div className="min-w-0 flex-1">
+                  <p className="font-display text-base font-bold text-navy leading-snug">
+                    {displayName}
+                  </p>
+                  {option.subtitle && (
+                    <p className="mt-0.5 text-xs font-medium text-slate-muted">
+                      {option.subtitle}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="mt-4 flex items-center justify-between gap-2 border-t border-border pt-3">
+                <span className="text-[11px] font-medium text-slate-muted">
+                  {isSelected ? (
+                    <span className="inline-flex items-center gap-1 font-semibold text-green">
+                      <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>
+                        Voted{' '}
+                        {userCountForOption > 1
+                          ? `(${userCountForOption}×)`
+                          : ''}
+                      </span>
+                    </span>
+                  ) : isRestricted && !verifiedEmail ? (
+                    'Verify email above'
+                  ) : (
+                    'Select to vote'
+                  )}
+                </span>
+
+                <button
+                  type="button"
+                  disabled={!canVote}
+                  onClick={() => handleCast(option.id)}
+                  className={cn(
+                    'inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 text-xs font-bold transition-colors',
+                    canVote
+                      ? 'bg-navy text-white hover:bg-navy-light cursor-pointer'
+                      : 'bg-lightgrey text-slate-muted cursor-not-allowed'
+                  )}
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{isSelected && multiVote ? 'Add Vote' : 'Vote'}</span>
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3.5 text-xs text-slate-muted">
+        <span>Vote tallies are visible only to administration</span>
+        <span>
+          {!isOpen
+            ? 'Voting is closed'
+            : isRestricted
+              ? 'Registered email required · 1 vote per email'
+              : multiVote
+                ? 'Open voting · Click "Vote" or "+ Add Vote"'
+                : hasAnyPublicVote
+                  ? 'Your vote has been recorded'
+                  : 'Open voting · No login required'}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Distinct Midnight Navy & Cream Official Results Leaderboard Interface.
+ */
+function PublishedResultsView({ polls }) {
+  return (
+    <div className="space-y-8">
+      {polls.map((poll) => {
+        const sorted = [...poll.options].sort(
+          (a, b) => (b.votes || 0) - (a.votes || 0)
+        );
+        const totalVotes = sorted.reduce((s, o) => s + (o.votes || 0), 0);
+        const leader = sorted[0];
+        const leaderVotes = leader?.votes || 0;
+        const leaderPct =
+          totalVotes > 0 ? Math.round((leaderVotes / totalVotes) * 100) : 0;
+
+        return (
+          <div
+            key={poll.id}
+            className="overflow-hidden rounded-lg border border-navy/20 bg-navy text-white shadow-card"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/15 bg-navy-deep px-6 py-5">
+              <div>
+                <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.18em] text-saffron">
+                  <Trophy className="h-4 w-4" aria-hidden="true" />
+                  <span>Official Voting Results — {poll.eventName}</span>
+                </div>
+                <h3 className="mt-1.5 font-display text-xl md:text-2xl font-bold text-white">
+                  {poll.question}
+                </h3>
+              </div>
+
+              <div className="rounded-md border border-white/20 bg-white/8 px-4 py-2 text-right">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-saffron">
+                  Total Ballots
+                </p>
+                <p className="font-display text-xl font-extrabold text-white">
+                  {totalVotes}
+                </p>
+              </div>
+            </div>
+
+            <div className="p-6 md:p-8 space-y-6">
+              {leader && totalVotes > 0 && (
+                <div className="flex flex-col gap-4 rounded-lg border border-saffron/60 bg-white/8 p-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex items-center gap-4">
+                    <div className="relative shrink-0">
+                      {leader.photo ? (
+                        <img
+                          src={leader.photo}
+                          alt={leader.name}
+                          className="h-16 w-16 rounded-full border-2 border-saffron object-cover object-top"
+                        />
+                      ) : (
+                        <span className="inline-flex h-16 w-16 items-center justify-center rounded-full border-2 border-saffron bg-ivory font-display text-lg font-extrabold text-navy">
+                          {getInitials(leader.name)}
+                        </span>
+                      )}
+                      <span
+                        className="absolute -bottom-1 -right-1 inline-flex h-6 w-6 items-center justify-center rounded-full bg-saffron text-navy shadow"
+                        title="Leading"
+                      >
+                        <Award className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
+                    </div>
+
+                    <div>
+                      <span className="inline-block rounded bg-saffron px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-navy">
+                        Leading · Rank #1
+                      </span>
+                      <p className="mt-1.5 font-display text-lg md:text-xl font-bold text-white">
+                        {leader.name}
+                      </p>
+                      {leader.subtitle && (
+                        <p className="text-xs text-white/75">{leader.subtitle}</p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="text-left sm:text-right">
+                    <p className="font-display text-2xl md:text-3xl font-extrabold text-saffron">
+                      {leaderPct}%
+                    </p>
+                    <p className="text-xs font-semibold text-white/85">
+                      {leaderVotes} {leaderVotes === 1 ? 'vote' : 'votes'}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <div className="space-y-3">
+                {sorted.map((option, idx) => {
+                  const count = option.votes || 0;
+                  const pct =
+                    totalVotes > 0 ? Math.round((count / totalVotes) * 100) : 0;
+                  const isFirst = idx === 0 && count > 0;
+
+                  return (
+                    <div
+                      key={option.id}
+                      className="rounded-md border border-white/12 bg-white/5 p-4"
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span
+                            className={cn(
+                              'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded font-display text-xs font-extrabold',
+                              isFirst
+                                ? 'bg-saffron text-navy'
+                                : 'bg-white/12 text-white/85'
+                            )}
+                          >
+                            #{idx + 1}
+                          </span>
+                          {option.photo ? (
+                            <img
+                              src={option.photo}
+                              alt={option.name}
+                              className="h-10 w-10 shrink-0 rounded-full border border-white/25 object-cover object-top"
+                            />
+                          ) : (
+                            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/25 bg-white/10 font-display text-xs font-bold text-white">
+                              {getInitials(option.name)}
+                            </span>
+                          )}
+                          <div className="min-w-0">
+                            <p className="font-display text-sm md:text-base font-bold text-white truncate">
+                              {option.name}
+                            </p>
+                            {option.subtitle && (
+                              <p className="text-xs text-white/70 truncate">
+                                {option.subtitle}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="shrink-0 text-right">
+                          <p className="font-display text-sm md:text-base font-bold text-white">
+                            {pct}%
+                          </p>
+                          <p className="text-xs text-white/75">
+                            {count} {count === 1 ? 'vote' : 'votes'}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-white/12">
+                        <div
+                          className={cn(
+                            'h-full rounded-full transition-all duration-500',
+                            isFirst ? 'bg-saffron' : 'bg-green'
+                          )}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}

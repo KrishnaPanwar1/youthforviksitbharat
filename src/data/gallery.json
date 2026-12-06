@@ -15,16 +15,10 @@
   },
   "organizationGallery": {
     "kicker": "Organization Gallery",
-    "heading": "Youth Dialogue, Parliaments & Engagement",
-    "description": "Visual highlights across Youth Parliament sessions, civic awareness programmes, leadership workshops, and open discussion forums.",
+    "heading": "Youth Dialogue, Awareness & Engagement",
+    "description": "Highlights across civic dialogue sessions, awareness programmes, leadership workshops, and open discussion forums.",
     "emptyMessage": "Verified organizational activity photographs will appear in this gallery once uploaded.",
     "items": [
-      {
-        "id": "org-parliament",
-        "src": "/images/organization/youth-parliament-session.jpg",
-        "alt": "Youth Parliament assembly session in progress",
-        "caption": "Youth Parliament — Structured Parliamentary Debate"
-      },
       {
         "id": "org-dialogue",
         "src": "/images/organization/youth-dialogue-session.jpg",

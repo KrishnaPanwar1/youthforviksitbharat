@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Menu, X } from 'lucide-react';
 import navigationData from '../../data/navigation.json';
-import { SITE_CONFIG } from '../../config/site';
+import { useSiteData } from '../../context/SiteDataContext';
 import { useScrolled } from '../../hooks/useScrolled';
 import { EASE_PREMIUM } from '../../lib/motion';
 import { cn } from '../../lib/cn';
@@ -32,6 +32,7 @@ export function Navbar() {
   const drawerRef = useRef(null);
   const toggleBtnRef = useRef(null);
 
+  const { data } = useSiteData();
   const { navLinks, navCta } = navigationData;
 
   useEffect(() => {
@@ -109,7 +110,7 @@ export function Navbar() {
             }
           />
           <span className="hidden sm:inline-block font-display text-[15px] md:text-base font-bold tracking-tight text-navy">
-            {SITE_CONFIG.name}
+            {data.site.name}
           </span>
         </Link>
 

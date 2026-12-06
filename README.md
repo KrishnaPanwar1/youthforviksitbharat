@@ -1,6 +1,6 @@
 # Youth for Viksit Bharat
 
-Official institutional multi-page website for **Youth for Viksit Bharat**, built with React, Vite, Tailwind CSS v4, React Router, Framer Motion, Lucide React, and self-hosted Manrope & Inter fonts (`@fontsource`).
+Official institutional multi-page website for **Youth for Viksit Bharat**, built with React, Vite, Tailwind CSS v4, React Router, Framer Motion, Lucide React, and optional Supabase Postgres persistence for voting, registered voter lists, and site content.
 
 ---
 
@@ -29,37 +29,43 @@ npm run preview
 
 ---
 
+## Connecting Supabase Database (Voting, Results & Data Saving)
+
+The website works out of the box using browser `localStorage`, and automatically upgrades to **Supabase Postgres** when environment keys are configured:
+
+1. Create a free project at **supabase.com**.
+2. Open **SQL Editor → New Query** in Supabase, paste the entire contents of [`supabase/schema.sql`](supabase/schema.sql), and click **Run**. This creates:
+   - `site_state` (website copy, events, initiatives, gallery, voting ON/OFF, show results ON/OFF)
+   - `voting_polls` & `voting_options` (candidates with face photos, names, subtitles, vote counts)
+   - `registered_voters` (allowed Gmail/email database fed from `/admin`)
+   - `poll_email_votes` + atomic `cast_poll_vote(...)` RPC enforcing strictly 1 vote per registered email per restricted poll
+3. Copy `.env.example` to `.env`:
+   ```bash
+   cp .env.example .env
+   ```
+4. Paste your **Project URL** and **anon public key** from **Supabase → Project Settings → API**:
+   ```env
+   VITE_SUPABASE_URL=https://YOUR-PROJECT-REF.supabase.co
+   VITE_SUPABASE_ANON_KEY=YOUR_SUPABASE_ANON_KEY
+   VITE_ADMIN_PASSCODE=YOUR_SECRET_ADMIN_PASSCODE
+   ```
+5. Rebuild or restart (`npm run dev` or `npm run build`). Open `/admin` in your browser URL bar—the top bar will confirm **Database: Supabase Connected**.
+
+---
+
+## Admin Dashboard Access
+
+- Navigate directly to **`/admin`** in the browser address bar (no public link is shown in the website interface).
+- Default local passcode is `YFVB@2026` unless overridden by `VITE_ADMIN_PASSCODE` in `.env`.
+- From `/admin`, you can:
+  - Turn **Voting Portal ON / OFF** (shows `"Voting Coming Soon"` when OFF).
+  - Turn **Show Results on Website ON / OFF** (vote counts stay private inside Admin until switched ON).
+  - Feed **Registered Voter Emails** (paste or upload `.csv`/`.txt`) and restrict specific polls to **Registered Email Only (1 vote per email)** while leaving other polls open to everyone without login.
+  - Edit the official event (**Bhartiya Rashtriya Yuva Sansad – Winter Session**), Home/About copy, Initiatives, Galleries, and Export/Import JSON backups.
+
+---
+
 ## Deploying to Vercel or Netlify
 
-Both SPA routing configurations are included:
-- **Vercel**: `vercel.json` rewrites all routes to `/index.html`.
-- **Netlify**: `public/_redirects` routes `/*` to `/index.html` with status `200`.
-
-> **Domain note**: `src/config/site.js`, `public/robots.txt`, and `public/sitemap.xml` currently reference `https://youthforviksitbharat.com`. Update those files if deploying to another domain.
-
----
-
-## Managing Content (JSON Files)
-
-All site copy and media references live in `src/data/` and `src/config/`:
-- `src/data/home.json` — Hero copy, About summary, Initiatives intro, Flagship Event highlight
-- `src/data/about.json` — Who We Are, Vision, Mission, Objectives, Approach to Youth Engagement
-- `src/data/initiatives.json` — Four core initiative sections (`Youth Parliament`, `Youth Awareness`, `Leadership Development`, `Youth Engagement`)
-- `src/data/events.json` — Official event record (**Bhartiya Rashtriya Yuva Sansad – Winter Session**, `REGISTRATION CLOSED`)
-- `src/data/gallery.json` — Event Gallery and Organization Gallery items
-- `src/data/contact.json` — Contact page copy and form messaging
-- `src/data/navigation.json` — Header and footer links
-
----
-
-## Adding Official Photographs & Logos
-
-- **Official Logo**: Stored in `public/logos/yfvb-logo.jpg` and mapped in `src/config/logos.js` (rendered unmodified via `src/components/ui/Logo.jsx`).
-- **Event Visuals**: Stored in `public/images/events/` and listed under `eventGallery.items` in `src/data/gallery.json`.
-- **Organization Photographs**: Place authentic organizational photos inside `public/images/organization/` and add entries to `organizationGallery.items` in `src/data/gallery.json` (and optionally set `image` paths in `src/data/home.json`, `src/data/about.json`, or `src/data/initiatives.json`).
-
----
-
-## Contact Form Configuration
-
-By default (when `VITE_FORM_ENDPOINT` is unset), submitting the Contact form opens a pre-filled `mailto:info@youthforviksitbharat.com` draft and displays a confirmation notice. To post form submissions to a static endpoint (such as Formspree), copy `.env.example` to `.env` and set `VITE_FORM_ENDPOINT`.
+- **Vercel**: `vercel.json` rewrites all routes to `/index.html`. Add `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_ADMIN_PASSCODE` in Vercel Environment Variables.
+- **Netlify**: `public/_redirects` routes `/*` to `/index.html` with status `200`. Add the same environment variables in Netlify Site Settings.

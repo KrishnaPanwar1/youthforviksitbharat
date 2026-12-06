@@ -1,30 +1,25 @@
-import { motion, useReducedMotion } from 'framer-motion';
-import { Calendar, MapPin } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, Calendar, MapPin } from 'lucide-react';
 import { PageTransition } from '../components/layout/PageTransition';
 import { Button } from '../components/ui/Button';
-import { CivicGraphic } from '../components/ui/CivicGraphic';
 import { PhotoGallery } from '../components/ui/Gallery';
+import { Logo } from '../components/ui/Logo';
 import { PatternBackdrop } from '../components/ui/PatternBackdrop';
 import { Reveal, RevealGroup, RevealItem } from '../components/ui/Reveal';
 import { SectionHeading } from '../components/ui/SectionHeading';
 import { StatusBadge } from '../components/ui/StatusBadge';
 import { FocusCard } from '../components/cards/FocusCard';
-import homeData from '../data/home.json';
-import aboutData from '../data/about.json';
-import initiativesData from '../data/initiatives.json';
-import eventsData from '../data/events.json';
-import galleryData from '../data/gallery.json';
-import { SITE_CONFIG } from '../config/site';
-import { EASE_PREMIUM } from '../lib/motion';
+import { EventVotingSection } from '../components/features/EventVotingSection';
+import { useSiteData } from '../context/SiteDataContext';
 import { usePageMeta } from '../hooks/usePageMeta';
 
 export default function Home() {
-  const { hero, about, initiativesSection, featuredEventSection, ctaBand } =
-    homeData;
-  const { vision, mission, objectives } = aboutData;
-  const { officialEvent } = eventsData;
-  const { organizationGallery } = galleryData;
-  const prefersReduced = useReducedMotion();
+  const { data } = useSiteData();
+  const { site, home, about, initiatives, events, gallery, voting } = data;
+  const { hero, initiativesSection, featuredEventSection, ctaBand } = home;
+  const { vision, mission, objectives } = about;
+  const { officialEvent } = events;
+  const { organizationGallery } = gallery;
 
   usePageMeta({
     title: 'Home',
@@ -34,14 +29,8 @@ export default function Home() {
 
   return (
     <PageTransition>
-      {/* 1. Editorial Hero on Light Cream + Midnight Navy Frame & Subtle Graphics */}
-      <section className="relative overflow-hidden border-b border-border bg-cream py-14 md:py-20 lg:py-24">
-        <PatternBackdrop
-          className="text-navy"
-          opacityClass="opacity-[0.045]"
-          animate
-        />
-
+      {/* 1. Clean Editorial Hero on Cream + Ribbon Theme (no curve graphics or Youth Parliament photo) */}
+      <section className="theme-backdrop relative overflow-hidden border-b border-border pt-14 pb-28 md:pt-20 md:pb-36 lg:pt-24 lg:pb-40">
         <div className="container-site relative z-10">
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
             {/* Left Editorial Typography */}
@@ -57,32 +46,7 @@ export default function Home() {
               <h1 className="font-display font-extrabold tracking-tight text-navy">
                 {hero.headingLine1}
                 <br />
-                <span className="relative inline-block">
-                  <span>{hero.headingLine2}</span>
-                  <svg
-                    viewBox="0 0 360 14"
-                    fill="none"
-                    preserveAspectRatio="none"
-                    className="pointer-events-none absolute -bottom-1.5 left-0 h-2.5 w-full"
-                    aria-hidden="true"
-                  >
-                    <motion.path
-                      d="M3 10 C 95 4, 245 3, 357 8"
-                      stroke="#E99A35"
-                      strokeWidth="4"
-                      strokeLinecap="round"
-                      initial={
-                        prefersReduced ? { pathLength: 1 } : { pathLength: 0 }
-                      }
-                      animate={{ pathLength: 1 }}
-                      transition={{
-                        duration: 0.75,
-                        delay: 0.25,
-                        ease: EASE_PREMIUM,
-                      }}
-                    />
-                  </svg>
-                </span>
+                <span className="text-navy">{hero.headingLine2}</span>
               </h1>
 
               <p className="mt-6 max-w-xl text-base sm:text-lg leading-relaxed text-charcoal/90">
@@ -106,70 +70,99 @@ export default function Home() {
                   {hero.secondaryCta.label}
                 </Button>
               </div>
-
-              {/* Subtle architectural parliamentary arc graphic */}
-              <div className="mt-10 max-w-xs opacity-90">
-                <CivicGraphic className="w-full h-auto" />
-              </div>
             </div>
 
-            {/* Right Showcase Panel in Midnight Navy ("Old Blue") */}
-            {hero.visual?.src && (
-              <div className="lg:col-span-5">
-                <div className="overflow-hidden rounded-lg border border-navy/15 bg-navy p-3.5 text-white shadow-card">
-                  <div className="overflow-hidden rounded bg-ivory">
-                    <img
-                      src={hero.visual.src}
-                      alt={hero.visual.alt}
-                      loading="eager"
-                      decoding="async"
-                      fetchPriority="high"
-                      className="aspect-[3/2] w-full object-cover"
-                    />
+            {/* Right Institutional Identity & Official Event Briefing Card */}
+            <div className="lg:col-span-5">
+              <div className="rounded-lg border border-border bg-ivory/95 p-6 md:p-7 shadow-card">
+                <div className="flex items-center gap-4 border-b border-border pb-5">
+                  <Logo variant="light-bg" sizeClass="h-14 md:h-16" />
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-slate-muted">
+                      National Youth Initiative
+                    </p>
+                    <p className="mt-0.5 font-display text-lg font-extrabold text-navy">
+                      {site.name}
+                    </p>
                   </div>
-                  <div className="mt-3.5 flex items-center justify-between gap-3 px-1 pb-0.5">
-                    <div>
-                      <p className="font-display text-sm font-bold text-white">
-                        {hero.visual.caption}
-                      </p>
-                      <p className="text-xs text-white/75">
-                        {SITE_CONFIG.name}
-                      </p>
-                    </div>
-                    <span className="h-2 w-2 shrink-0 rounded-full bg-saffron" aria-hidden="true" />
+                </div>
+
+                <div className="pt-5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold uppercase tracking-[0.15em] text-slate-muted">
+                      Flagship Session
+                    </span>
+                    <StatusBadge label={officialEvent.statusBadge} />
+                  </div>
+
+                  <h2 className="mt-3 font-display text-lg font-bold text-navy leading-snug">
+                    {officialEvent.fullName}
+                  </h2>
+
+                  <div className="mt-3 space-y-1.5 text-xs font-medium text-charcoal">
+                    <p className="flex items-center gap-2">
+                      <Calendar
+                        className="h-3.5 w-3.5 shrink-0 text-saffron"
+                        aria-hidden="true"
+                      />
+                      <span>{officialEvent.dates}</span>
+                    </p>
+                    <p className="flex items-center gap-2">
+                      <MapPin
+                        className="h-3.5 w-3.5 shrink-0 text-green"
+                        aria-hidden="true"
+                      />
+                      <span>{officialEvent.venueFull}</span>
+                    </p>
+                  </div>
+
+                  <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+                    <Link
+                      to="/events"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-navy hover:text-saffron transition-colors"
+                    >
+                      <span>View Event Details</span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                    <Link
+                      to="/voting"
+                      className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-green hover:underline underline-offset-4"
+                    >
+                      <span>Event Voting</span>
+                    </Link>
                   </div>
                 </div>
               </div>
-            )}
+            </div>
           </div>
         </div>
       </section>
 
-      {/* 2. About the Organization + Vision & Mission Snapshot */}
+      {/* 2. About the Organization + Vision & Mission */}
       <section className="section-pad border-b border-border bg-ivory">
         <div className="container-site">
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-14">
             <Reveal className="lg:col-span-6">
               <SectionHeading
-                eyebrow={about.kicker}
-                title={about.heading}
+                eyebrow={home.about.kicker}
+                title={home.about.heading}
               />
               <p className="mt-5 text-base md:text-lg leading-relaxed text-charcoal/90">
-                {about.description}
+                {home.about.description}
               </p>
               <div className="mt-8">
-                <Button to={about.ctaTo} variant="primary" withArrow>
-                  {about.ctaLabel}
+                <Button to={home.about.ctaTo} variant="primary" withArrow>
+                  {home.about.ctaLabel}
                 </Button>
               </div>
             </Reveal>
 
-            {about.image && (
+            {home.about.image && (
               <Reveal delay={0.08} className="lg:col-span-6">
                 <div className="overflow-hidden rounded-lg border border-border bg-cream p-2.5 shadow-card">
                   <img
-                    src={about.image}
-                    alt={about.imageAlt || about.heading}
+                    src={home.about.image}
+                    alt={home.about.imageAlt || home.about.heading}
                     loading="lazy"
                     decoding="async"
                     className="aspect-[3/2] w-full rounded object-cover"
@@ -179,7 +172,6 @@ export default function Home() {
             )}
           </div>
 
-          {/* Vision & Mission Editorial Strip */}
           <div className="mt-14 grid grid-cols-1 gap-6 border-t border-border pt-10 md:grid-cols-2">
             <Reveal>
               <div className="h-full rounded-lg border border-border bg-cream p-6 md:p-7">
@@ -210,7 +202,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 3. Our Initiatives (4 Minimal Blocks) */}
+      {/* 3. Our Initiatives */}
       <section className="section-pad border-b border-border bg-cream">
         <div className="container-site">
           <Reveal>
@@ -222,7 +214,7 @@ export default function Home() {
           </Reveal>
 
           <RevealGroup className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {initiativesData.sections.map((item, idx) => (
+            {initiatives.sections.map((item, idx) => (
               <RevealItem key={item.id} className="h-full">
                 <FocusCard item={item} index={idx} />
               </RevealItem>
@@ -231,7 +223,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 4. Flagship Official Event in Midnight Navy ("Old Blue") + Lattice Graphics */}
+      {/* 4. Flagship Official Event in Midnight Navy */}
       <section className="relative overflow-hidden bg-navy py-16 md:py-24 text-white">
         <PatternBackdrop className="text-white" opacityClass="opacity-[0.055]" />
 
@@ -302,7 +294,6 @@ export default function Home() {
                 </div>
               </div>
 
-              {/* Official Event Poster in Clean Ivory Frame */}
               <div className="lg:col-span-5">
                 <div className="overflow-hidden rounded-lg border border-white/20 bg-ivory p-3 shadow-2xl">
                   <img
@@ -319,7 +310,35 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 5. Our Objectives Overview */}
+      {/* 5. Event Voting Portal */}
+      {voting.showOnHome !== false && (
+        <section className="theme-backdrop section-pad border-b border-border pb-28 md:pb-36">
+          <div className="container-site">
+            <Reveal>
+              <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+                <SectionHeading
+                  eyebrow="Participation"
+                  title="Event Voting Portal"
+                  subtitle={
+                    voting.votingEnabled !== false
+                      ? 'Cast your vote for speakers, candidates, or session priorities.'
+                      : 'Check voting status and official results when published.'
+                  }
+                />
+                <Button to="/voting" variant="outline" size="sm" withArrow>
+                  Open Voting Portal
+                </Button>
+              </div>
+            </Reveal>
+
+            <div className="mt-10">
+              <EventVotingSection />
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 6. Our Objectives Overview */}
       <section className="section-pad border-b border-border bg-ivory">
         <div className="container-site">
           <Reveal>
@@ -351,7 +370,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 6. Organization Gallery */}
+      {/* 7. Organization Gallery */}
       <section className="section-pad border-b border-border bg-cream">
         <div className="container-site">
           <Reveal>
@@ -372,7 +391,7 @@ export default function Home() {
         </div>
       </section>
 
-      {/* 7. Call to Action Band in Midnight Navy ("Old Blue") */}
+      {/* 8. Call to Action Band */}
       <section className="relative overflow-hidden bg-navy py-16 md:py-20 text-white">
         <PatternBackdrop className="text-white" opacityClass="opacity-[0.055]" />
         <div className="container-site relative z-10 text-center">

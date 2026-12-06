@@ -8,7 +8,7 @@ import { PatternBackdrop } from '../components/ui/PatternBackdrop';
 import { SectionHeading } from '../components/ui/SectionHeading';
 import { Toast } from '../components/ui/Toast';
 import { SITE_CONFIG } from '../config/site';
-import contactContent from '../data/contact.json';
+import { useSiteData } from '../context/SiteDataContext';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { cn } from '../lib/cn';
 
@@ -19,6 +19,10 @@ function validateEmail(email) {
 }
 
 export default function Contact() {
+  const { data } = useSiteData();
+  const contactContent = data.contact;
+  const officialEmail = data.site.email || SITE_CONFIG.email;
+
   usePageMeta({
     title: 'Contact Us',
     description: contactContent.subtitle,
@@ -59,12 +63,12 @@ export default function Contact() {
 
   const handleCopyEmail = async () => {
     try {
-      await navigator.clipboard.writeText(SITE_CONFIG.email);
+      await navigator.clipboard.writeText(officialEmail);
       setCopied(true);
       setTimeout(() => setCopied(false), 3000);
     } catch {
       const input = document.createElement('input');
-      input.value = SITE_CONFIG.email;
+      input.value = officialEmail;
       document.body.appendChild(input);
       input.select();
       document.execCommand('copy');
@@ -164,7 +168,7 @@ export default function Contact() {
     const mailtoBody = encodeURIComponent(
       `Name: ${formData.name.trim()}\nEmail: ${formData.email.trim()}\n\n${formData.message.trim()}`
     );
-    const mailtoUrl = `mailto:${SITE_CONFIG.email}?subject=${mailtoSubject}&body=${mailtoBody}`;
+    const mailtoUrl = `mailto:${officialEmail}?subject=${mailtoSubject}&body=${mailtoBody}`;
 
     setStatus({
       type: 'success',
@@ -445,17 +449,17 @@ export default function Contact() {
                       <span>Official Email</span>
                     </div>
                     <a
-                      href={`mailto:${SITE_CONFIG.email}`}
+                      href={`mailto:${officialEmail}`}
                       className="mt-2 block font-display text-lg font-bold text-white break-all hover:text-saffron transition-colors"
                     >
-                      {SITE_CONFIG.email}
+                      {officialEmail}
                     </a>
                   </div>
                 </div>
 
                 <div className="relative z-10 mt-8 flex flex-wrap gap-3">
                   <Button
-                    href={`mailto:${SITE_CONFIG.email}`}
+                    href={`mailto:${officialEmail}`}
                     variant="accent"
                     size="md"
                     withArrow

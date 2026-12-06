@@ -4,6 +4,7 @@
     { "label": "About Us", "to": "/about" },
     { "label": "Initiatives", "to": "/initiatives" },
     { "label": "Events", "to": "/events" },
+    { "label": "Voting", "to": "/voting" },
     { "label": "Contact", "to": "/contact" }
   ],
   "navCta": {

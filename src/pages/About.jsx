@@ -4,13 +4,14 @@ import { PhotoGallery } from '../components/ui/Gallery';
 import { PatternBackdrop } from '../components/ui/PatternBackdrop';
 import { Reveal, RevealGroup, RevealItem } from '../components/ui/Reveal';
 import { SectionHeading } from '../components/ui/SectionHeading';
-import aboutData from '../data/about.json';
-import galleryData from '../data/gallery.json';
+import { useSiteData } from '../context/SiteDataContext';
 import { usePageMeta } from '../hooks/usePageMeta';
 
 export default function About() {
-  const { header, whoWeAre, vision, mission, objectives, approach } = aboutData;
-  const { organizationGallery } = galleryData;
+  const { data } = useSiteData();
+  const { header, whoWeAre, vision, mission, objectives, approach } =
+    data.about;
+  const { organizationGallery } = data.gallery;
 
   usePageMeta({
     title: 'About Us',
@@ -20,7 +21,6 @@ export default function About() {
 
   return (
     <PageTransition>
-      {/* Editorial Header in Midnight Navy ("Old Blue") */}
       <section className="relative overflow-hidden border-b border-navy/15 bg-navy py-14 md:py-20 text-white">
         <PatternBackdrop className="text-white" opacityClass="opacity-[0.055]" />
         <div className="container-site relative z-10">
@@ -34,7 +34,6 @@ export default function About() {
         </div>
       </section>
 
-      {/* Who We Are */}
       <section className="section-pad border-b border-border bg-cream">
         <div className="container-site">
           <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-14">
@@ -67,7 +66,6 @@ export default function About() {
         </div>
       </section>
 
-      {/* Vision & Mission */}
       <section className="section-pad border-b border-border bg-ivory">
         <div className="container-site">
           <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
@@ -106,7 +104,6 @@ export default function About() {
         </div>
       </section>
 
-      {/* Our Objectives */}
       <section className="section-pad border-b border-border bg-cream">
         <div className="container-site">
           <Reveal>
@@ -135,7 +132,6 @@ export default function About() {
         </div>
       </section>
 
-      {/* Our Approach to Youth Engagement */}
       <section className="section-pad border-b border-border bg-ivory">
         <div className="container-site">
           <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:gap-14">
@@ -172,7 +168,6 @@ export default function About() {
         </div>
       </section>
 
-      {/* Organization Gallery */}
       {organizationGallery.items.length > 0 && (
         <section className="section-pad bg-cream">
           <div className="container-site">

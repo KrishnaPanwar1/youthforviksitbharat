@@ -1,0 +1,50 @@
+{
+  "votingEnabled": true,
+  "showResults": false,
+  "showOnHome": true,
+  "comingSoonTitle": "Voting Coming Soon",
+  "comingSoonMessage": "Official event voting is currently closed and will open soon. Please check back for updates.",
+  "registeredEmails": [],
+  "polls": [
+    {
+      "id": "poll-ryvs-priority",
+      "eventId": "bhartiya-rashtriya-yuva-sansad-winter-2026",
+      "eventName": "Bhartiya Rashtriya Yuva Sansad – Winter Session",
+      "question": "Vote for Your Preferred Parliamentary Session Priority",
+      "status": "open",
+      "allowMultipleVotes": true,
+      "requireRegisteredEmail": false,
+      "votedEmails": {},
+      "options": [
+        {
+          "id": "opt-1",
+          "name": "Constitutional & Parliamentary Literacy",
+          "subtitle": "Youth Parliament Theme",
+          "photo": null,
+          "votes": 0
+        },
+        {
+          "id": "opt-2",
+          "name": "Higher Education & Youth Employability",
+          "subtitle": "National Policy Theme",
+          "photo": null,
+          "votes": 0
+        },
+        {
+          "id": "opt-3",
+          "name": "Civic Responsibility & Public Awareness",
+          "subtitle": "Awareness Theme",
+          "photo": null,
+          "votes": 0
+        },
+        {
+          "id": "opt-4",
+          "name": "Youth Leadership & Public Speaking",
+          "subtitle": "Leadership Theme",
+          "photo": null,
+          "votes": 0
+        }
+      ]
+    }
+  ]
+}

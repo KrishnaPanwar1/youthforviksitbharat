@@ -12,11 +12,7 @@
       "label": "Discover Our Work",
       "to": "/about"
     },
-    "visual": {
-      "src": "/images/organization/youth-parliament-session.jpg",
-      "alt": "Young delegates participating in a Youth Parliament session in a parliamentary assembly hall",
-      "caption": "Youth Parliament & Civic Dialogue"
-    }
+    "visual": null
   },
   "about": {
     "kicker": "About the Organization",

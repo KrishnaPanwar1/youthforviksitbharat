@@ -1,12 +1,13 @@
 import { Link } from 'react-router-dom';
 import { Mail } from 'lucide-react';
-import { SITE_CONFIG } from '../../config/site';
+import { useSiteData } from '../../context/SiteDataContext';
 import navigationData from '../../data/navigation.json';
 import { Logo } from '../ui/Logo';
-
 import { PatternBackdrop } from '../ui/PatternBackdrop';
 
 export function Footer() {
+  const { data } = useSiteData();
+  const { site } = data;
   const { navLinks, navCta, initiativeAnchors } = navigationData;
 
   return (
@@ -23,11 +24,11 @@ export function Footer() {
             >
               <Logo variant="dark-bg" sizeClass="h-12 md:h-14" />
               <span className="font-display text-lg font-bold tracking-tight text-white">
-                {SITE_CONFIG.name}
+                {site.name}
               </span>
             </Link>
             <p className="mt-5 max-w-sm text-sm leading-relaxed text-white/75">
-              {SITE_CONFIG.shortDescription}
+              {site.shortDescription}
             </p>
           </div>
 
@@ -84,21 +85,21 @@ export function Footer() {
             </h2>
             <div className="mt-4">
               <a
-                href={`mailto:${SITE_CONFIG.email}`}
+                href={`mailto:${site.email}`}
                 className="inline-flex items-center gap-2 text-sm text-white/85 transition-colors hover:text-white hover:underline underline-offset-4"
               >
                 <Mail
                   className="h-4 w-4 shrink-0 text-saffron"
                   aria-hidden="true"
                 />
-                <span>{SITE_CONFIG.email}</span>
+                <span>{site.email}</span>
               </a>
             </div>
           </div>
         </div>
 
         <div className="mt-12 border-t border-white/15 pt-6 text-xs text-white/65">
-          <p>{SITE_CONFIG.copyright}</p>
+          <p>{site.copyright}</p>
         </div>
       </div>
     </footer>

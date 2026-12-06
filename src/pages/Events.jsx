@@ -5,13 +5,14 @@ import { PatternBackdrop } from '../components/ui/PatternBackdrop';
 import { Reveal } from '../components/ui/Reveal';
 import { SectionHeading } from '../components/ui/SectionHeading';
 import { StatusBadge } from '../components/ui/StatusBadge';
-import eventsData from '../data/events.json';
-import galleryData from '../data/gallery.json';
+import { EventVotingSection } from '../components/features/EventVotingSection';
+import { useSiteData } from '../context/SiteDataContext';
 import { usePageMeta } from '../hooks/usePageMeta';
 
 export default function Events() {
-  const { officialEvent } = eventsData;
-  const { eventGallery } = galleryData;
+  const { data } = useSiteData();
+  const { officialEvent, additionalEvents = [] } = data.events;
+  const { eventGallery } = data.gallery;
 
   usePageMeta({
     title: officialEvent.fullName,
@@ -21,7 +22,7 @@ export default function Events() {
 
   return (
     <PageTransition>
-      {/* 1. Event Hero in Midnight Navy ("Old Blue") + Lattice Graphics */}
+      {/* 1. Event Hero */}
       <section className="relative overflow-hidden border-b border-navy/15 bg-navy py-14 md:py-20 text-white">
         <PatternBackdrop className="text-white" opacityClass="opacity-[0.055]" />
 
@@ -58,11 +59,12 @@ export default function Events() {
                 <span className="font-semibold text-saffron">
                   Participation Status:
                 </span>{' '}
-                Registration for the Winter Session is closed.
+                {officialEvent.registrationStatus === 'CLOSED'
+                  ? 'Registration for the Winter Session is closed.'
+                  : officialEvent.statusBadge}
               </div>
             </div>
 
-            {/* Provided Official Event Poster */}
             <div className="lg:col-span-5">
               <div className="overflow-hidden rounded-lg border border-white/20 bg-ivory p-3 shadow-2xl">
                 <img
@@ -130,7 +132,7 @@ export default function Events() {
 
             <dl className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {officialEvent.informationRows.map((row) => {
-                const isClosed = row.label === 'Registration';
+                const isReg = row.label === 'Registration';
                 return (
                   <div
                     key={row.label}
@@ -140,8 +142,8 @@ export default function Events() {
                       {row.label}
                     </dt>
                     <dd className="mt-2 font-display text-base font-bold text-navy">
-                      {isClosed ? (
-                        <StatusBadge label="REGISTRATION CLOSED" />
+                      {isReg ? (
+                        <StatusBadge label={officialEvent.statusBadge} />
                       ) : (
                         row.value
                       )}
@@ -154,8 +156,58 @@ export default function Events() {
         </div>
       </section>
 
-      {/* 4. Event Gallery */}
-      <section className="section-pad bg-cream">
+      {/* Optional Additional Events Added from Admin Dashboard */}
+      {additionalEvents.length > 0 && (
+        <section className="section-pad border-b border-border bg-cream">
+          <div className="container-site">
+            <SectionHeading
+              eyebrow="Additional Listings"
+              title="Other Scheduled Events"
+            />
+            <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
+              {additionalEvents.map((ev) => (
+                <div
+                  key={ev.id}
+                  className="rounded-lg border border-border bg-ivory p-6 shadow-subtle"
+                >
+                  <StatusBadge label={ev.statusBadge} />
+                  <h3 className="mt-4 font-display text-xl font-bold text-navy">
+                    {ev.fullName}
+                  </h3>
+                  <p className="mt-2 text-sm text-slate-muted">
+                    {ev.dates} · {ev.venueFull}
+                  </p>
+                  {ev.description && (
+                    <p className="mt-3 text-sm leading-relaxed text-charcoal/85">
+                      {ev.description}
+                    </p>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 4. Event Voting */}
+      <section className="theme-backdrop section-pad border-b border-border pb-28 md:pb-36">
+        <div className="container-site">
+          <Reveal>
+            <SectionHeading
+              eyebrow="Event Voting"
+              title="Live Voting & Parliamentary Polls"
+              subtitle="Participate in active event voting managed by Youth for Viksit Bharat."
+            />
+          </Reveal>
+
+          <div className="mt-10">
+            <EventVotingSection />
+          </div>
+        </div>
+      </section>
+
+      {/* 5. Event Gallery */}
+      <section className="section-pad bg-ivory">
         <div className="container-site">
           <Reveal>
             <SectionHeading
