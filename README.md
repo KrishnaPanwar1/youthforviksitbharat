@@ -37,7 +37,8 @@ The website works out of the box using browser `localStorage`, and automatically
 2. Open **SQL Editor → New Query** in Supabase, paste the entire contents of [`supabase/schema.sql`](supabase/schema.sql), and click **Run**. This creates or secures:
    - `site_state` (website copy, events, initiatives, gallery, voting ON/OFF, show results ON/OFF)
    - `voting_polls` & `voting_options` (candidates with face photos, names, subtitles, vote counts)
-   - `registered_voters` and private `poll_email_votes` (visible only to authorized admins)
+   - `registered_voters` and private `poll_email_votes` for email-verified ballots
+   - `registered_voting_ids` and private `poll_voting_id_votes` for voting-ID ballots
    - `admin_users` (server-enforced admin allow-list)
    - public read-only policies, a results-gated public options view, and an atomic vote RPC
 3. In **Authentication → Users**, create the administrator account with a strong password and confirm its email. Then run this in the SQL Editor, replacing the address:
@@ -48,7 +49,7 @@ The website works out of the box using browser `localStorage`, and automatically
    on conflict do nothing;
    ```
    Only user IDs listed in `admin_users` can change website data. Never put a Supabase `service_role` key in the website.
-4. Ensure **Authentication → Providers → Email** is enabled. The site uses email one-time codes for registered voters; configure the email template to include `{{ .Token }}` so voters can enter the code.
+4. Ensure **Authentication → Providers → Email** is enabled if you use the Registered Email (OTP) poll mode. Voting ID mode does not use email authentication.
 5. Copy `.env.example` to `.env`:
    ```bash
    cp .env.example .env
@@ -64,14 +65,17 @@ The website works out of the box using browser `localStorage`, and automatically
 
 ## Admin Dashboard Access
 
-- Navigate directly to **`/admin`** in the browser address bar (no public link is shown in the website interface).
+- Choose **Admin Login** in the footer or navigate directly to **`/admin`**.
 - Sign in with a Supabase Auth email and password whose user ID is present in `public.admin_users`. The passcode is not stored in the browser bundle, and the dashboard requires a fresh sign-in when opened.
 - From `/admin`, you can:
   - Turn **Voting Portal ON / OFF** (shows `"Voting Coming Soon"` when OFF).
   - Turn the homepage **Voting & Latest News ticker ON / OFF** from the Home & About tab. Voting status follows the voting toggle and whether an open poll exists; enter one news headline per line to rotate updates.
   - Turn **Show Results on Website ON / OFF** (vote counts stay private inside Admin until switched ON).
   - Feed **Registered Voter Emails** (paste or upload `.csv`/`.txt`) and restrict specific polls to **Registered Email Only (1 vote per email)** while leaving other polls open to everyone without login.
+  - Manage **Registered Voting IDs** (paste or upload `.csv`/`.txt`) and set a poll to **Voting ID (No OTP)**. Only listed IDs can vote, and each ID can vote once per poll. Use unique, hard-to-guess IDs and distribute them privately.
   - Edit the official event (**Bhartiya Rashtriya Yuva Sansad – Winter Session**), Home/About copy, Initiatives, Galleries, and Export/Import JSON backups.
+
+For an existing Supabase project, rerun the updated [`supabase/schema.sql`](supabase/schema.sql) in the SQL Editor before using Voting ID mode. The schema adds the required ID tables and poll setting while preserving existing website data and votes.
 
 ---
 

@@ -9,6 +9,7 @@ import {
   EyeOff,
   FileText,
   Image as ImageIcon,
+  KeyRound,
   Lock,
   LogOut,
   Mail,
@@ -16,7 +17,6 @@ import {
   RotateCcw,
   Save,
   Settings,
-  ShieldCheck,
   Trash2,
   Upload,
   Vote,
@@ -57,11 +57,15 @@ export default function Admin() {
     addRegisteredEmails,
     removeRegisteredEmail,
     clearRegisteredEmails,
+    registeredVotingIds,
+    addRegisteredVotingIds,
+    removeRegisteredVotingId,
+    clearRegisteredVotingIds,
     createPoll,
     addPollOption,
     removePollOption,
     toggleAllowMultiple,
-    toggleRequireRegisteredEmail,
+    setPollVerificationMode,
     togglePollStatus,
     resetPollVotes,
     deletePoll,
@@ -105,7 +109,7 @@ export default function Admin() {
     eventName: data.events.officialEvent.fullName,
     question: '',
     allowMultipleVotes: true,
-    requireRegisteredEmail: false,
+    verificationMode: 'open',
     candidates: [
       { name: '', subtitle: '', photo: '' },
       { name: '', subtitle: '', photo: '' },
@@ -114,6 +118,8 @@ export default function Admin() {
   const [addCandidateMap, setAddCandidateMap] = useState({});
   const [emailBulkInput, setEmailBulkInput] = useState('');
   const [emailFilter, setEmailFilter] = useState('');
+  const [votingIdBulkInput, setVotingIdBulkInput] = useState('');
+  const [votingIdFilter, setVotingIdFilter] = useState('');
 
   const [officialEventForm, setOfficialEventForm] = useState({
     ...data.events.officialEvent,
@@ -262,6 +268,14 @@ export default function Admin() {
 
   const handleCreatePoll = (e) => {
     e.preventDefault();
+    if (
+      pollForm.verificationMode === 'voting-id' &&
+      registeredVotingIds.length === 0
+    ) {
+      notify('Add at least one voting ID before creating this restricted poll.');
+      return;
+    }
+
     const validCandidates = pollForm.candidates
       .map((c) => ({
         name: c.name.trim(),
@@ -288,13 +302,15 @@ export default function Admin() {
       eventName: pollForm.eventName.trim() || data.events.officialEvent.fullName,
       question: pollForm.question.trim(),
       allowMultipleVotes: pollForm.allowMultipleVotes,
-      requireRegisteredEmail: pollForm.requireRegisteredEmail,
+      requireRegisteredEmail: pollForm.verificationMode === 'email',
+      requireVotingId: pollForm.verificationMode === 'voting-id',
       options: validCandidates,
     });
     setPollForm((prev) => ({
       ...prev,
       question: '',
-      requireRegisteredEmail: false,
+      verificationMode: 'open',
+      allowMultipleVotes: true,
       candidates: [
         { name: '', subtitle: '', photo: '' },
         { name: '', subtitle: '', photo: '' },
@@ -331,6 +347,56 @@ export default function Admin() {
           ? `Imported ${added} registered email${added === 1 ? '' : 's'}.`
           : 'No new valid emails found in file.'
       );
+    };
+    reader.readAsText(file);
+  };
+
+  const handleBulkAddVotingIds = async (e) => {
+    e.preventDefault();
+    const tokens = votingIdBulkInput
+      .split(/[\s,;]+/)
+      .map((value) => value.trim())
+      .filter(Boolean);
+    const result = await addRegisteredVotingIds(tokens);
+    if (result.error) {
+      notify(`Could not add voting IDs: ${result.error}`);
+      return;
+    }
+    if (result.added > 0) setVotingIdBulkInput('');
+    if (result.invalidCount > 0) {
+      notify(
+        `Added ${result.added} ID${result.added === 1 ? '' : 's'}; ${result.invalidCount} invalid ID${result.invalidCount === 1 ? '' : 's'} skipped.`
+      );
+    } else {
+      notify(
+        result.added > 0
+          ? `Added ${result.added} voting ID${result.added === 1 ? '' : 's'}.`
+          : 'No new valid voting IDs found.'
+      );
+    }
+  };
+
+  const handleVotingIdCsvUpload = (e) => {
+    const input = e.currentTarget;
+    const file = input.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const tokens = String(reader.result || '')
+        .split(/[\s,;]+/)
+        .map((value) => value.trim())
+        .filter(Boolean);
+      const result = await addRegisteredVotingIds(tokens);
+      if (result.error) {
+        notify(`Could not import voting IDs: ${result.error}`);
+      } else {
+        notify(
+          result.added > 0
+            ? `Imported ${result.added} voting ID${result.added === 1 ? '' : 's'}.`
+            : 'No new valid voting IDs found in file.'
+        );
+      }
+      input.value = '';
     };
     reader.readAsText(file);
   };
@@ -1033,6 +1099,124 @@ export default function Admin() {
                 </div>
               </div>
 
+              {/* Private Voting ID Database */}
+              <div className="rounded-lg border border-border bg-ivory p-6 shadow-subtle">
+                <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+                  <form
+                    onSubmit={handleBulkAddVotingIds}
+                    className="space-y-3 lg:col-span-5"
+                  >
+                    <div className="flex items-center gap-2">
+                      <KeyRound className="h-4 w-4 text-saffron" aria-hidden="true" />
+                      <h2 className="font-display text-lg font-bold text-navy">
+                        Registered Voting IDs ({registeredVotingIds.length})
+                      </h2>
+                    </div>
+                    <p className="text-xs leading-relaxed text-slate-muted">
+                      Only IDs listed here can vote in polls set to{' '}
+                      <strong className="text-navy">Voting ID Only</strong>.
+                      No email or OTP is needed. Use unique, hard-to-guess IDs;
+                      each ID can vote once per poll. Removing an ID does not
+                      reset a vote already cast with it.
+                    </p>
+                    <textarea
+                      rows={4}
+                      value={votingIdBulkInput}
+                      onChange={(e) => setVotingIdBulkInput(e.target.value)}
+                      placeholder={'Paste IDs (comma or newline separated):\nYV-2026-AB12-CD34'}
+                      className={inputClass}
+                    />
+                    <p className="text-[11px] text-slate-muted">
+                      IDs must be 8–64 letters, numbers, hyphens, or underscores.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button type="submit" variant="primary" size="sm">
+                        Add Voting IDs
+                      </Button>
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-border bg-white px-3 py-2 text-xs font-semibold text-navy hover:bg-cream">
+                        <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>Import CSV / TXT</span>
+                        <input
+                          type="file"
+                          accept=".csv,.txt,text/csv,text/plain"
+                          onChange={handleVotingIdCsvUpload}
+                          className="sr-only"
+                        />
+                      </label>
+                    </div>
+                  </form>
+
+                  <div className="flex flex-col justify-between space-y-3 lg:col-span-7">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <input
+                        type="search"
+                        value={votingIdFilter}
+                        onChange={(e) => setVotingIdFilter(e.target.value)}
+                        placeholder="Search voting IDs..."
+                        className="w-full rounded-md border border-border-strong bg-white px-3 py-1.5 text-xs text-navy sm:w-64"
+                      />
+                      {registeredVotingIds.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            if (!window.confirm('Remove all registered voting IDs?')) {
+                              return;
+                            }
+                            const result = await clearRegisteredVotingIds();
+                            notify(
+                              result.ok
+                                ? 'Cleared registered voting IDs.'
+                                : `Could not clear voting IDs: ${result.error}`
+                            );
+                          }}
+                          className="cursor-pointer rounded border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+                        >
+                          Clear All
+                        </button>
+                      )}
+                    </div>
+                    <div className="max-h-48 overflow-y-auto rounded-md border border-border bg-cream p-3">
+                      {registeredVotingIds.length === 0 ? (
+                        <p className="py-6 text-center text-xs text-slate-muted">
+                          No voting IDs added yet. Add IDs before enabling
+                          &ldquo;Voting ID Only&rdquo; on a poll.
+                        </p>
+                      ) : (
+                        <div className="flex flex-wrap gap-2">
+                          {registeredVotingIds
+                            .filter((id) =>
+                              id.includes(votingIdFilter.trim().toUpperCase())
+                            )
+                            .map((id) => (
+                              <span
+                                key={id}
+                                className="inline-flex items-center gap-1.5 rounded border border-border bg-white px-2.5 py-1 text-xs font-medium text-navy"
+                              >
+                                <span>{id}</span>
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    const result = await removeRegisteredVotingId(id);
+                                    notify(
+                                      result.ok
+                                        ? 'Removed voting ID.'
+                                        : `Could not remove voting ID: ${result.error}`
+                                    );
+                                  }}
+                                  aria-label={`Remove voting ID ${id}`}
+                                  className="cursor-pointer text-red-700 hover:text-red-900"
+                                >
+                                  ×
+                                </button>
+                              </span>
+                            ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
               {/* Create Poll + Admin-Only Vote Tallies */}
               <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
                 <form
@@ -1085,27 +1269,46 @@ export default function Admin() {
                   </div>
 
                   <div className="space-y-2 border-t border-border pt-3">
-                    <label className="flex items-center gap-2.5 text-xs font-semibold text-navy cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={pollForm.requireRegisteredEmail}
-                        onChange={(e) =>
-                          setPollForm((prev) => ({
-                            ...prev,
-                            requireRegisteredEmail: e.target.checked,
-                            allowMultipleVotes: e.target.checked
-                              ? false
-                              : prev.allowMultipleVotes,
-                          }))
-                        }
-                        className="h-4 w-4 accent-navy"
-                      />
-                      <span>
-                        Require Registered Gmail/Email (1 vote per email only)
-                      </span>
+                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-muted">
+                      Voter Verification
                     </label>
+                    <select
+                      value={pollForm.verificationMode}
+                      onChange={(e) =>
+                        setPollForm((prev) => ({
+                          ...prev,
+                          verificationMode: e.target.value,
+                          allowMultipleVotes:
+                            e.target.value === 'open'
+                              ? prev.allowMultipleVotes
+                              : false,
+                        }))
+                      }
+                      className={inputClass}
+                    >
+                      <option value="open">Open Public Voting</option>
+                      <option value="email">Registered Email (OTP)</option>
+                      <option
+                        value="voting-id"
+                        disabled={registeredVotingIds.length === 0}
+                      >
+                        Voting ID (No OTP)
+                      </option>
+                    </select>
 
-                    {!pollForm.requireRegisteredEmail && (
+                    {pollForm.verificationMode === 'email' && (
+                      <p className="text-xs leading-relaxed text-slate-muted">
+                        Only registered email addresses can vote after email verification.
+                      </p>
+                    )}
+                    {pollForm.verificationMode === 'voting-id' && (
+                      <p className="text-xs leading-relaxed text-slate-muted">
+                        Only IDs in the registered voting ID list can vote. No email
+                        or OTP is required; each ID gets one vote in this poll.
+                      </p>
+                    )}
+
+                    {pollForm.verificationMode === 'open' && (
                       <label className="flex items-center gap-2.5 text-xs font-semibold text-navy cursor-pointer">
                         <input
                           type="checkbox"
@@ -1285,32 +1488,50 @@ export default function Admin() {
                             </h3>
                           </div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                toggleRequireRegisteredEmail(poll.id);
+                            <select
+                              aria-label={`Voter verification for ${poll.question}`}
+                              value={
+                                poll.requireVotingId
+                                  ? 'voting-id'
+                                  : poll.requireRegisteredEmail
+                                    ? 'email'
+                                    : 'open'
+                              }
+                              onChange={async (e) => {
+                                const mode = e.target.value;
+                                if (
+                                  mode === 'voting-id' &&
+                                  registeredVotingIds.length === 0
+                                ) {
+                                  notify('Add voting IDs before selecting this mode.');
+                                  return;
+                                }
+                                const result = await setPollVerificationMode(
+                                  poll.id,
+                                  mode
+                                );
                                 notify(
-                                  !poll.requireRegisteredEmail
-                                    ? 'Poll restricted to Registered Emails (1 vote per email).'
-                                    : 'Poll switched to Open Public Voting.'
+                                  result.ok
+                                    ? 'Poll voter verification updated.'
+                                    : `Could not update verification: ${result.error}`
                                 );
                               }}
-                              className={cn(
-                                'inline-flex items-center gap-1 rounded border px-2.5 py-0.5 text-[11px] font-bold transition-colors cursor-pointer',
-                                poll.requireRegisteredEmail
-                                  ? 'border-navy bg-navy text-white'
-                                  : 'border-border bg-white text-navy hover:bg-cream'
-                              )}
+                              className="rounded border border-border bg-white px-2.5 py-1 text-[11px] font-bold text-navy"
                             >
-                              <ShieldCheck className="h-3 w-3" aria-hidden="true" />
-                              <span>
-                                {poll.requireRegisteredEmail
-                                  ? 'Registered Email Only'
-                                  : 'Open Public'}
-                              </span>
-                            </button>
+                              <option value="open">Open Public</option>
+                              <option value="email">Registered Email (OTP)</option>
+                              <option
+                                value="voting-id"
+                                disabled={
+                                  registeredVotingIds.length === 0 &&
+                                  !poll.requireVotingId
+                                }
+                              >
+                                Voting ID (No OTP)
+                              </option>
+                            </select>
 
-                            {!poll.requireRegisteredEmail && (
+                            {!poll.requireRegisteredEmail && !poll.requireVotingId && (
                               <button
                                 type="button"
                                 onClick={() => {

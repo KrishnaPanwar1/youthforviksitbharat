@@ -17,8 +17,12 @@ create table if not exists public.voting_polls (
   status text not null default 'open' check (status in ('open', 'closed')),
   allow_multiple_votes boolean not null default true,
   require_registered_email boolean not null default false,
+  require_voting_id boolean not null default false,
   created_at timestamptz not null default now()
 );
+
+alter table public.voting_polls
+  add column if not exists require_voting_id boolean not null default false;
 
 -- 3. Candidate / poll options (with face photo, name, subtitle, and vote count)
 create table if not exists public.voting_options (
@@ -37,7 +41,14 @@ create table if not exists public.registered_voters (
   created_at timestamptz not null default now()
 );
 
--- 5. Per-poll email ballot lock (guarantees max 1 vote per registered email per poll)
+-- 5. Private allow-list of voting IDs managed from the Admin Dashboard.
+create table if not exists public.registered_voting_ids (
+  voting_id text primary key
+    check (voting_id = upper(btrim(voting_id)) and length(voting_id) between 8 and 64),
+  created_at timestamptz not null default now()
+);
+
+-- 6. Per-poll email ballot lock (guarantees max 1 vote per registered email per poll)
 create table if not exists public.poll_email_votes (
   poll_id text not null references public.voting_polls(id) on delete cascade,
   email text not null references public.registered_voters(email) on delete cascade,
@@ -46,7 +57,17 @@ create table if not exists public.poll_email_votes (
   primary key (poll_id, email)
 );
 
--- 6. Admin allow-list. Add the UUID of each authorized Supabase Auth user here.
+-- Voting ID locks survive allow-list deletion, preventing ID reuse from restoring a vote.
+-- They also survive option deletion; admins must use Reset Votes to clear a used ID.
+create table if not exists public.poll_voting_id_votes (
+  poll_id text not null references public.voting_polls(id) on delete cascade,
+  voting_id text not null,
+  option_id text not null,
+  created_at timestamptz not null default now(),
+  primary key (poll_id, voting_id)
+);
+
+-- 7. Admin allow-list. Add the UUID of each authorized Supabase Auth user here.
 create table if not exists public.admin_users (
   user_id uuid primary key references auth.users(id) on delete cascade,
   created_at timestamptz not null default now()
@@ -57,7 +78,9 @@ alter table public.site_state enable row level security;
 alter table public.voting_polls enable row level security;
 alter table public.voting_options enable row level security;
 alter table public.registered_voters enable row level security;
+alter table public.registered_voting_ids enable row level security;
 alter table public.poll_email_votes enable row level security;
+alter table public.poll_voting_id_votes enable row level security;
 alter table public.admin_users enable row level security;
 
 create or replace function public.is_admin()
@@ -92,7 +115,9 @@ drop policy if exists "Admin manage site_state" on public.site_state;
 drop policy if exists "Admin manage voting_polls" on public.voting_polls;
 drop policy if exists "Admin manage voting_options" on public.voting_options;
 drop policy if exists "Admin manage registered_voters" on public.registered_voters;
+drop policy if exists "Admin manage registered_voting_ids" on public.registered_voting_ids;
 drop policy if exists "Admin manage poll_email_votes" on public.poll_email_votes;
+drop policy if exists "Admin manage poll_voting_id_votes" on public.poll_voting_id_votes;
 drop policy if exists "Read own admin status" on public.admin_users;
 
 create policy "Public read site_state"
@@ -115,8 +140,16 @@ create policy "Admin manage registered_voters"
   on public.registered_voters for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
 
+create policy "Admin manage registered_voting_ids"
+  on public.registered_voting_ids for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
 create policy "Admin manage poll_email_votes"
   on public.poll_email_votes for all to authenticated
+  using (public.is_admin()) with check (public.is_admin());
+
+create policy "Admin manage poll_voting_id_votes"
+  on public.poll_voting_id_votes for all to authenticated
   using (public.is_admin()) with check (public.is_admin());
 
 create policy "Read own admin status"
@@ -143,23 +176,26 @@ select
 from public.voting_options as o;
 
 revoke all on public.site_state, public.voting_polls, public.voting_options,
-  public.registered_voters, public.poll_email_votes, public.admin_users
+  public.registered_voters, public.registered_voting_ids,
+  public.poll_email_votes, public.poll_voting_id_votes, public.admin_users
   from public, anon, authenticated;
 revoke all on public.voting_options_public from public, anon, authenticated;
 grant select on public.site_state, public.voting_polls to anon, authenticated;
 grant select on public.voting_options_public to anon, authenticated;
 grant select, insert, update, delete on public.site_state, public.voting_polls,
-  public.voting_options, public.registered_voters, public.poll_email_votes
+  public.voting_options, public.registered_voters, public.registered_voting_ids,
+  public.poll_email_votes, public.poll_voting_id_votes
   to authenticated;
 grant select on public.admin_users to authenticated;
 
--- 7. Atomic voting RPC: restricted ballots use the authenticated, confirmed email,
--- never an email address supplied by the browser.
+-- 9. Atomic voting RPC: restricted ballots validate either a confirmed email or an
+-- administrator-issued voting ID; neither identity is trusted from client state.
 drop function if exists public.cast_poll_vote(text, text, text);
 drop function if exists public.cast_poll_vote(text, text);
 create or replace function public.cast_poll_vote(
   p_poll_id text,
-  p_option_id text
+  p_option_id text,
+  p_voting_id text default null
 )
 returns jsonb
 language plpgsql
@@ -169,11 +205,13 @@ as $$
 declare
   v_status text;
   v_require_email boolean;
+  v_require_voting_id boolean;
   v_clean_email text;
+  v_clean_voting_id text;
   v_updated integer;
 begin
-  select status, require_registered_email
-  into v_status, v_require_email
+  select status, require_registered_email, require_voting_id
+  into v_status, v_require_email, v_require_voting_id
   from public.voting_polls
   where id = p_poll_id;
 
@@ -185,6 +223,10 @@ begin
     return jsonb_build_object('ok', false, 'reason', 'closed');
   end if;
 
+  if v_require_email and v_require_voting_id then
+    return jsonb_build_object('ok', false, 'reason', 'invalid_poll_configuration');
+  end if;
+
   if not exists (
     select 1 from public.voting_options
     where id = p_option_id and poll_id = p_poll_id
@@ -192,7 +234,26 @@ begin
     return jsonb_build_object('ok', false, 'reason', 'invalid_option');
   end if;
 
-  if v_require_email then
+  if v_require_voting_id then
+    v_clean_voting_id := upper(btrim(coalesce(p_voting_id, '')));
+    if v_clean_voting_id = '' then
+      return jsonb_build_object('ok', false, 'reason', 'voting_id_required');
+    end if;
+
+    if not exists (
+      select 1 from public.registered_voting_ids
+      where voting_id = v_clean_voting_id
+    ) then
+      return jsonb_build_object('ok', false, 'reason', 'invalid_voting_id');
+    end if;
+
+    begin
+      insert into public.poll_voting_id_votes (poll_id, voting_id, option_id)
+      values (p_poll_id, v_clean_voting_id, p_option_id);
+    exception when unique_violation then
+      return jsonb_build_object('ok', false, 'reason', 'already_voted');
+    end;
+  elsif v_require_email then
     if auth.uid() is null then
       return jsonb_build_object('ok', false, 'reason', 'auth_required');
     end if;
@@ -233,6 +294,58 @@ begin
 end;
 $$;
 
+create or replace function public.check_poll_voting_id(
+  p_poll_id text,
+  p_voting_id text
+)
+returns jsonb
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_status text;
+  v_require_voting_id boolean;
+  v_clean_voting_id text;
+  v_option_id text;
+begin
+  select status, require_voting_id
+  into v_status, v_require_voting_id
+  from public.voting_polls
+  where id = p_poll_id;
+
+  if not found then
+    return jsonb_build_object('ok', false, 'reason', 'not_found');
+  end if;
+
+  if v_status <> 'open' then
+    return jsonb_build_object('ok', false, 'reason', 'closed');
+  end if;
+
+  if not v_require_voting_id then
+    return jsonb_build_object('ok', false, 'reason', 'invalid_poll_configuration');
+  end if;
+
+  v_clean_voting_id := upper(btrim(coalesce(p_voting_id, '')));
+  if not exists (
+    select 1 from public.registered_voting_ids
+    where voting_id = v_clean_voting_id
+  ) then
+    return jsonb_build_object('ok', false, 'reason', 'invalid_voting_id');
+  end if;
+
+  select option_id
+  into v_option_id
+  from public.poll_voting_id_votes
+  where poll_id = p_poll_id and voting_id = v_clean_voting_id;
+
+  return jsonb_build_object(
+    'ok', true,
+    'voted_option_id', v_option_id
+  );
+end;
+$$;
+
 create or replace function public.get_my_poll_vote(p_poll_id text)
 returns text
 language plpgsql
@@ -265,7 +378,9 @@ begin
 end;
 $$;
 
-revoke all on function public.cast_poll_vote(text, text) from public;
-grant execute on function public.cast_poll_vote(text, text) to anon, authenticated;
+revoke all on function public.cast_poll_vote(text, text, text) from public;
+revoke all on function public.check_poll_voting_id(text, text) from public, anon;
+grant execute on function public.cast_poll_vote(text, text, text) to anon, authenticated;
+grant execute on function public.check_poll_voting_id(text, text) to anon, authenticated;
 revoke all on function public.get_my_poll_vote(text) from public, anon;
 grant execute on function public.get_my_poll_vote(text) to authenticated;

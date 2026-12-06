@@ -38,6 +38,7 @@ function normalizePoll(poll) {
   return {
     allowMultipleVotes: true,
     requireRegisteredEmail: false,
+    requireVotingId: false,
     votedEmails: {},
     ...poll,
     options: (poll.options || []).map((opt) => ({
@@ -48,6 +49,10 @@ function normalizePoll(poll) {
       name: opt.name || opt.label || 'Option',
     })),
   };
+}
+
+function normalizeVotingId(value) {
+  return String(value).trim().toUpperCase();
 }
 
 function getErrorMessage(error) {
@@ -114,6 +119,7 @@ const SiteDataContext = createContext(null);
 
 export function SiteDataProvider({ children }) {
   const [data, setData] = useState(loadInitialData);
+  const [registeredVotingIds, setRegisteredVotingIds] = useState([]);
   const [votedPolls, setVotedPolls] = useState(loadVotedMap);
   const [dbSynced, setDbSynced] = useState(false);
   const [dbError, setDbError] = useState('');
@@ -199,8 +205,9 @@ export function SiteDataProvider({ children }) {
         ? await Promise.all([
             supabase.from('registered_voters').select('email'),
             supabase.from('poll_email_votes').select('poll_id, email, option_id'),
+            supabase.from('registered_voting_ids').select('voting_id'),
           ])
-        : [{ data: [] }, { data: [] }];
+        : [{ data: [] }, { data: [] }, { data: [] }];
       const privateError = privateResults.find((result) => result.error)?.error;
       if (privateError) throw new Error(getErrorMessage(privateError));
 
@@ -209,13 +216,19 @@ export function SiteDataProvider({ children }) {
       const optionRows = optionsResult.data;
       const voterRows = privateResults[0].data;
       const emailVoteRows = privateResults[1].data;
+      const votingIdRows = privateResults[2].data;
+      setRegisteredVotingIds(
+        isAdmin ? (votingIdRows || []).map((row) => row.voting_id) : []
+      );
 
       // Seed initial defaults on first boot if site_state is empty
       if (!stateRow) {
         if (isAdmin) {
-        if (!(await syncConfigToSupabase(DEFAULT_DATA))) {
-          throw new Error('Could not initialize the website configuration in Supabase.');
-        }
+          if (!(await syncConfigToSupabase(DEFAULT_DATA))) {
+            throw new Error(
+              'Could not initialize the website configuration in Supabase.'
+            );
+          }
           for (const poll of DEFAULT_DATA.voting.polls) {
             const { error: pollError } = await supabase.from('voting_polls').upsert({
               id: poll.id,
@@ -225,6 +238,7 @@ export function SiteDataProvider({ children }) {
               status: poll.status,
               allow_multiple_votes: poll.allowMultipleVotes !== false,
               require_registered_email: Boolean(poll.requireRegisteredEmail),
+              require_voting_id: Boolean(poll.requireVotingId),
             });
             if (pollError) throw new Error(getErrorMessage(pollError));
             for (let index = 0; index < poll.options.length; index += 1) {
@@ -264,6 +278,7 @@ export function SiteDataProvider({ children }) {
           status: p.status,
           allowMultipleVotes: p.allow_multiple_votes,
           requireRegisteredEmail: p.require_registered_email,
+          requireVotingId: p.require_voting_id,
           votedEmails: emailVotesByPoll[p.id] || {},
           options: (optionRows || [])
             .filter((o) => o.poll_id === p.id)
@@ -413,7 +428,81 @@ export function SiteDataProvider({ children }) {
     }
   }, [trackWrite, updateSection]);
 
+  const addRegisteredVotingIds = useCallback(
+    async (rawList) => {
+      if (!supabase || !supabase.auth.isAdminSession) {
+        return { added: 0, error: 'Administrator access is required.' };
+      }
+
+      const normalized = Array.from(
+        new Set(rawList.map(normalizeVotingId).filter(Boolean))
+      );
+      const validIds = normalized.filter((id) =>
+        /^[A-Z0-9][A-Z0-9_-]{7,63}$/.test(id)
+      );
+      const invalidCount = normalized.length - validIds.length;
+      const existing = new Set(registeredVotingIds);
+      const newIds = validIds.filter((id) => !existing.has(id));
+
+      if (newIds.length > 0) {
+        const { error } = await supabase
+          .from('registered_voting_ids')
+          .upsert(newIds.map((voting_id) => ({ voting_id })));
+        if (error) {
+          setDbError(getErrorMessage(error));
+          return { added: 0, invalidCount, error: getErrorMessage(error) };
+        }
+        setRegisteredVotingIds((prev) =>
+          Array.from(new Set([...prev, ...newIds])).sort()
+        );
+      }
+
+      setDbError('');
+      return { added: newIds.length, invalidCount, error: '' };
+    },
+    [registeredVotingIds]
+  );
+
+  const removeRegisteredVotingId = useCallback(
+    async (votingId) => {
+      const target = normalizeVotingId(votingId);
+      if (!supabase || !supabase.auth.isAdminSession) {
+        return { ok: false, error: 'Administrator access is required.' };
+      }
+      const { error } = await supabase
+        .from('registered_voting_ids')
+        .delete()
+        .eq('voting_id', target);
+      if (error) {
+        setDbError(getErrorMessage(error));
+        return { ok: false, error: getErrorMessage(error) };
+      }
+      setRegisteredVotingIds((prev) => prev.filter((id) => id !== target));
+      setDbError('');
+      return { ok: true, error: '' };
+    },
+    []
+  );
+
+  const clearRegisteredVotingIds = useCallback(async () => {
+    if (!supabase || !supabase.auth.isAdminSession) {
+      return { ok: false, error: 'Administrator access is required.' };
+    }
+    const { error } = await supabase
+      .from('registered_voting_ids')
+      .delete()
+      .neq('voting_id', '');
+    if (error) {
+      setDbError(getErrorMessage(error));
+      return { ok: false, error: getErrorMessage(error) };
+    }
+    setRegisteredVotingIds([]);
+    setDbError('');
+    return { ok: true, error: '' };
+  }, []);
+
   const clearPrivateVotingData = useCallback(() => {
+    setRegisteredVotingIds([]);
     setData((prev) => {
       const next = {
         ...prev,
@@ -436,20 +525,22 @@ export function SiteDataProvider({ children }) {
   }, [persistLocal]);
 
   const castVote = useCallback(
-    async (pollId, optionId) => {
+    async (pollId, optionId, votingId = '') => {
       if (!data.voting?.votingEnabled) return { ok: false, reason: 'disabled' };
       const targetPoll = data.voting?.polls?.find((p) => p.id === pollId);
       if (!targetPoll || targetPoll.status !== 'open') {
         return { ok: false, reason: 'closed' };
       }
 
-      if (targetPoll.requireRegisteredEmail && !supabase) {
+      const isRestricted =
+        targetPoll.requireRegisteredEmail || targetPoll.requireVotingId;
+      if (isRestricted && !supabase) {
         return { ok: false, reason: 'backend_required' };
       }
 
       const existingEntry = votedPolls[pollId];
       if (
-        !targetPoll.requireRegisteredEmail &&
+        !isRestricted &&
         !targetPoll.allowMultipleVotes &&
         existingEntry
       ) {
@@ -460,6 +551,7 @@ export function SiteDataProvider({ children }) {
         const { data: result, error } = await supabase.rpc('cast_poll_vote', {
           p_poll_id: pollId,
           p_option_id: optionId,
+          p_voting_id: votingId ? normalizeVotingId(votingId) : null,
         });
         if (error) {
           return {
@@ -486,7 +578,7 @@ export function SiteDataProvider({ children }) {
         return next;
       });
 
-      if (!targetPoll.requireRegisteredEmail) {
+      if (!isRestricted) {
         setVotedPolls((prev) => {
           const prevPollCounts =
             typeof prev[pollId] === 'object' && prev[pollId] !== null
@@ -527,6 +619,7 @@ export function SiteDataProvider({ children }) {
       question,
       allowMultipleVotes = true,
       requireRegisteredEmail = false,
+      requireVotingId = false,
       options,
     }) => {
       const id = `poll-${Date.now()}`;
@@ -536,8 +629,10 @@ export function SiteDataProvider({ children }) {
         eventName,
         question,
         status: 'open',
-        allowMultipleVotes: requireRegisteredEmail ? false : allowMultipleVotes,
+        allowMultipleVotes:
+          requireRegisteredEmail || requireVotingId ? false : allowMultipleVotes,
         requireRegisteredEmail,
+        requireVotingId,
         votedEmails: {},
         options: options.map((opt, idx) =>
           typeof opt === 'string'
@@ -574,6 +669,7 @@ export function SiteDataProvider({ children }) {
             status: newPoll.status,
             allow_multiple_votes: newPoll.allowMultipleVotes,
             require_registered_email: newPoll.requireRegisteredEmail,
+            require_voting_id: newPoll.requireVotingId,
           })
           .then(async (result) => {
             if (result.error) {
@@ -583,13 +679,13 @@ export function SiteDataProvider({ children }) {
             await trackWrite(
               supabase.from('voting_options').insert(
                 newPoll.options.map((opt, idx) => ({
-                id: opt.id,
-                poll_id: newPoll.id,
-                name: opt.name,
-                subtitle: opt.subtitle || '',
-                photo: opt.photo || null,
-                votes: 0,
-                sort_order: idx,
+                  id: opt.id,
+                  poll_id: newPoll.id,
+                  name: opt.name,
+                  subtitle: opt.subtitle || '',
+                  photo: opt.photo || null,
+                  votes: 0,
+                  sort_order: idx,
                 }))
               )
             );
@@ -681,26 +777,42 @@ export function SiteDataProvider({ children }) {
     [trackWrite, updateSection]
   );
 
-  const toggleRequireRegisteredEmail = useCallback(
-    (pollId) => {
-      let nextVal = false;
+  const setPollVerificationMode = useCallback(
+    async (pollId, mode) => {
+      const requireRegisteredEmail = mode === 'email';
+      const requireVotingId = mode === 'voting-id';
+      const restricted = requireRegisteredEmail || requireVotingId;
+
+      if (supabase) {
+        const updates = {
+          require_registered_email: requireRegisteredEmail,
+          require_voting_id: requireVotingId,
+        };
+        if (restricted) updates.allow_multiple_votes = false;
+        const saved = await trackWrite(
+          supabase
+            .from('voting_polls')
+            .update(updates)
+            .eq('id', pollId)
+        );
+        if (!saved) {
+          return { ok: false, error: 'Supabase could not save the poll settings.' };
+        }
+      }
+
       updateSection('voting', (prev) => ({
         ...prev,
         polls: prev.polls.map((poll) => {
           if (poll.id !== pollId) return poll;
-          nextVal = !poll.requireRegisteredEmail;
-          return { ...poll, requireRegisteredEmail: nextVal };
+          return {
+            ...poll,
+            requireRegisteredEmail,
+            requireVotingId,
+            allowMultipleVotes: restricted ? false : poll.allowMultipleVotes,
+          };
         }),
       }));
-
-      if (supabase) {
-        trackWrite(
-          supabase
-            .from('voting_polls')
-            .update({ require_registered_email: nextVal })
-            .eq('id', pollId)
-        );
-      }
+      return { ok: true, error: '' };
     },
     [trackWrite, updateSection]
   );
@@ -759,6 +871,7 @@ export function SiteDataProvider({ children }) {
           Promise.all([
             supabase.from('voting_options').update({ votes: 0 }).eq('poll_id', pollId),
             supabase.from('poll_email_votes').delete().eq('poll_id', pollId),
+            supabase.from('poll_voting_id_votes').delete().eq('poll_id', pollId),
           ]).then((results) => ({
             error: results.find((result) => result.error)?.error || null,
           }))
@@ -824,12 +937,16 @@ export function SiteDataProvider({ children }) {
         addRegisteredEmails,
         removeRegisteredEmail,
         clearRegisteredEmails,
+        registeredVotingIds,
+        addRegisteredVotingIds,
+        removeRegisteredVotingId,
+        clearRegisteredVotingIds,
         castVote,
         createPoll,
         addPollOption,
         removePollOption,
         toggleAllowMultiple,
-        toggleRequireRegisteredEmail,
+        setPollVerificationMode,
         togglePollStatus,
         resetPollVotes,
         deletePoll,

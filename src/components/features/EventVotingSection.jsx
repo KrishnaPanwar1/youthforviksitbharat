@@ -4,6 +4,7 @@ import {
   BarChart3,
   CheckCircle2,
   Clock,
+  KeyRound,
   Lock,
   Mail,
   Plus,
@@ -122,14 +123,20 @@ function PollBallotCard({ poll }) {
   const [otpInput, setOtpInput] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [verifiedEmail, setVerifiedEmail] = useState('');
+  const [votingIdInput, setVotingIdInput] = useState('');
+  const [verifiedVotingId, setVerifiedVotingId] = useState('');
   const [votedOptionId, setVotedOptionId] = useState('');
   const [emailError, setEmailError] = useState('');
+  const [votingIdError, setVotingIdError] = useState('');
   const [voteError, setVoteError] = useState('');
   const [isSendingOtp, setIsSendingOtp] = useState(false);
   const [isVerifyingOtp, setIsVerifyingOtp] = useState(false);
+  const [isVerifyingVotingId, setIsVerifyingVotingId] = useState(false);
   const [isVoting, setIsVoting] = useState(false);
 
-  const isRestricted = Boolean(poll.requireRegisteredEmail);
+  const isEmailRestricted = Boolean(poll.requireRegisteredEmail);
+  const isVotingIdRestricted = Boolean(poll.requireVotingId);
+  const isRestricted = isEmailRestricted || isVotingIdRestricted;
   const isOpen = poll.status === 'open';
   const multiVote = !isRestricted && poll.allowMultipleVotes !== false;
 
@@ -202,6 +209,61 @@ function PollBallotCard({ poll }) {
     }
   };
 
+  const handleVerifyVotingId = async (e) => {
+    e.preventDefault();
+    const clean = votingIdInput.trim().toUpperCase();
+    if (!clean) {
+      setVotingIdError('Enter your voting ID.');
+      return;
+    }
+    if (!isSupabaseConfigured || !supabase) {
+      setVotingIdError('Secure voting ID verification is unavailable until Supabase is configured.');
+      return;
+    }
+
+    setIsVerifyingVotingId(true);
+    setVotingIdError('');
+    try {
+      const { data: result, error } = await supabase.rpc(
+        'check_poll_voting_id',
+        {
+          p_poll_id: poll.id,
+          p_voting_id: clean,
+        }
+      );
+      if (error) {
+        setVotingIdError(error.message || 'Could not verify this voting ID.');
+        return;
+      }
+      if (!result?.ok) {
+        const messages = {
+          closed: 'This poll is closed.',
+          invalid_voting_id: 'This voting ID is not registered for voting.',
+          invalid_poll_configuration: 'This poll is not configured for voting IDs.',
+          not_found: 'This poll could not be found.',
+        };
+        setVotingIdError(
+          messages[result?.reason] || 'Could not verify this voting ID.'
+        );
+        return;
+      }
+      setVerifiedVotingId(clean);
+      setVotedOptionId(result.voted_option_id || '');
+    } catch (error) {
+      setVotingIdError(error?.message || 'Could not verify this voting ID.');
+    } finally {
+      setIsVerifyingVotingId(false);
+    }
+  };
+
+  const handleResetVotingId = () => {
+    setVotingIdInput('');
+    setVerifiedVotingId('');
+    setVotedOptionId('');
+    setVotingIdError('');
+    setVoteError('');
+  };
+
   const handleResetEmail = async () => {
     if (supabase) await supabase.auth.signOut();
     setVerifiedEmail('');
@@ -216,21 +278,32 @@ function PollBallotCard({ poll }) {
   const handleCast = async (optionId) => {
     setIsVoting(true);
     setVoteError('');
+    if (isVotingIdRestricted) setVotingIdError('');
+    if (isEmailRestricted) setEmailError('');
     try {
-      const result = await castVote(poll.id, optionId);
+      const result = await castVote(
+        poll.id,
+        optionId,
+        isVotingIdRestricted ? verifiedVotingId : ''
+      );
       if (!result?.ok) {
         const messages = {
-          already_voted: 'This account has already cast its allowed vote in this poll.',
+          already_voted: isVotingIdRestricted
+            ? 'This voting ID has already cast its vote in this poll.'
+            : 'This account has already cast its allowed vote in this poll.',
           auth_required: 'Verify your email before voting in this restricted poll.',
           backend_required: 'Secure voting requires the configured Supabase service.',
           closed: 'This poll is closed.',
           disabled: 'Voting is currently disabled.',
           email_unverified: 'Verify your email address before voting.',
           invalid_option: 'That voting option is no longer available.',
+          invalid_voting_id: 'This voting ID is not registered for voting.',
           not_registered: 'This verified email is not on the registered voter list.',
+          voting_id_required: 'Enter your voting ID before casting a vote.',
         };
         const message = messages[result?.reason] || result?.message || 'Your vote could not be recorded.';
-        if (isRestricted) setEmailError(message);
+        if (isVotingIdRestricted) setVotingIdError(message);
+        else if (isEmailRestricted) setEmailError(message);
         else setVoteError(message);
         return;
       }
@@ -250,10 +323,15 @@ function PollBallotCard({ poll }) {
             <span>{poll.eventName}</span>
           </span>
 
-          {isRestricted ? (
+          {isEmailRestricted ? (
             <span className="inline-flex items-center gap-1 rounded border border-navy/25 bg-navy/8 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-navy">
               <ShieldCheck className="h-3 w-3 text-saffron" aria-hidden="true" />
               <span>Registered Email Only · 1 Vote</span>
+            </span>
+          ) : isVotingIdRestricted ? (
+            <span className="inline-flex items-center gap-1 rounded border border-navy/25 bg-navy/8 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-navy">
+              <KeyRound className="h-3 w-3 text-saffron" aria-hidden="true" />
+              <span>Voting ID Only · No OTP</span>
             </span>
           ) : (
             multiVote &&
@@ -286,7 +364,7 @@ function PollBallotCard({ poll }) {
       </h3>
 
       {/* Registered Email Verification Gate (only shown when Admin turns Registered Email ON for this poll) */}
-      {isRestricted && isOpen && (
+      {isEmailRestricted && isOpen && (
         <div className="mt-5 rounded-md border border-navy/20 bg-cream p-4">
           {!verifiedEmail ? (
             <form
@@ -358,16 +436,23 @@ function PollBallotCard({ poll }) {
                   className="h-4 w-4 shrink-0 text-green"
                   aria-hidden="true"
                 />
-                <div className="text-xs">
-                  <span className="font-bold text-navy">{verifiedEmail}</span>{' '}
-                  {votedOptionId ? (
-                    <span className="font-semibold text-charcoal">
-                      — Vote recorded (1 of 1 allowed vote used).
-                    </span>
-                  ) : (
-                    <span className="font-semibold text-green">
-                      — Verified! Select a candidate below to cast your 1 vote.
-                    </span>
+                <div className="space-y-1">
+                  <div className="text-xs">
+                    <span className="font-bold text-navy">{verifiedEmail}</span>{' '}
+                    {votedOptionId ? (
+                      <span className="font-semibold text-charcoal">
+                        — Vote recorded (1 of 1 allowed vote used).
+                      </span>
+                    ) : (
+                      <span className="font-semibold text-green">
+                        — Verified! Select a candidate below to cast your 1 vote.
+                      </span>
+                    )}
+                  </div>
+                  {emailError && (
+                    <p role="alert" className="text-xs font-medium text-red-700">
+                      {emailError}
+                    </p>
                   )}
                 </div>
               </div>
@@ -378,6 +463,84 @@ function PollBallotCard({ poll }) {
               >
                 Use another email
               </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {isVotingIdRestricted && isOpen && (
+        <div className="mt-5 rounded-md border border-navy/20 bg-cream p-4">
+          {!verifiedVotingId ? (
+            <form onSubmit={handleVerifyVotingId} className="space-y-3">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-navy">
+                <KeyRound className="h-3.5 w-3.5 text-saffron" aria-hidden="true" />
+                <span>Voting ID Required · No Email or OTP</span>
+              </div>
+              <p className="text-xs text-charcoal/85">
+                Enter the voting ID provided by the administration. Each registered
+                ID can cast one vote in this poll.
+              </p>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  type="text"
+                  autoComplete="off"
+                  required
+                  value={votingIdInput}
+                  onChange={(e) => {
+                    setVotingIdInput(e.target.value);
+                    setVotingIdError('');
+                  }}
+                  placeholder="Enter your voting ID"
+                  className="flex-1 rounded-md border border-border-strong bg-white px-3.5 py-2 text-sm text-navy focus:border-navy focus:outline-none focus:ring-2 focus:ring-saffron/30"
+                />
+                <button
+                  type="submit"
+                  disabled={isVerifyingVotingId}
+                  className="shrink-0 cursor-pointer rounded-md bg-navy px-4 py-2 text-xs font-bold text-white hover:bg-navy-light disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {isVerifyingVotingId ? 'Checking…' : 'Verify Voting ID'}
+                </button>
+              </div>
+              {votingIdError && (
+                <p role="alert" className="text-xs font-medium text-red-700">
+                  {votingIdError}
+                </p>
+              )}
+            </form>
+          ) : (
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <CheckCircle2
+                    className="h-4 w-4 shrink-0 text-green"
+                    aria-hidden="true"
+                  />
+                  <div className="text-xs">
+                    <span className="font-bold text-navy">Voting ID verified</span>{' '}
+                    {votedOptionId ? (
+                      <span className="font-semibold text-charcoal">
+                        — Vote recorded (1 of 1 allowed vote used).
+                      </span>
+                    ) : (
+                      <span className="font-semibold text-green">
+                        — Select an option below to cast your one vote.
+                      </span>
+                    )}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleResetVotingId}
+                  className="cursor-pointer text-xs font-semibold text-navy underline underline-offset-2 hover:text-saffron"
+                >
+                  Use another ID
+                </button>
+              </div>
+              {votingIdError && (
+                <p role="alert" className="text-xs font-medium text-red-700">
+                  {votingIdError}
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -395,7 +558,10 @@ function PollBallotCard({ poll }) {
           const isSelected = userCountForOption > 0;
 
           const canVote = isRestricted
-            ? isOpen && Boolean(verifiedEmail) && !votedOptionId && !isVoting
+            ? isOpen &&
+              Boolean(isVotingIdRestricted ? verifiedVotingId : verifiedEmail) &&
+              !votedOptionId &&
+              !isVoting
             : isOpen && (multiVote || !hasAnyPublicVote) && !isVoting;
 
           return (
@@ -452,8 +618,9 @@ function PollBallotCard({ poll }) {
                           : ''}
                       </span>
                     </span>
-                  ) : isRestricted && !verifiedEmail ? (
-                    'Verify email above'
+                  ) : isRestricted &&
+                    !(isVotingIdRestricted ? verifiedVotingId : verifiedEmail) ? (
+                    isVotingIdRestricted ? 'Verify voting ID above' : 'Verify email above'
                   ) : (
                     'Select to vote'
                   )}
@@ -490,8 +657,10 @@ function PollBallotCard({ poll }) {
         <span>
           {!isOpen
             ? 'Voting is closed'
-            : isRestricted
+            : isEmailRestricted
               ? 'Registered email required · 1 vote per email'
+              : isVotingIdRestricted
+                ? 'Registered voting ID required · 1 vote per ID'
               : multiVote
                 ? 'Open voting · Click "Vote" or "+ Add Vote"'
                 : hasAnyPublicVote
