@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Mail } from 'lucide-react';
+import { ArrowUpRight, Camera, Mail } from 'lucide-react';
 import { useSiteData } from '../../context/SiteDataContext';
 import navigationData from '../../data/navigation.json';
 import { Logo } from '../ui/Logo';
@@ -94,6 +94,24 @@ export function Footer() {
                 />
                 <span>{site.email}</span>
               </a>
+              <div className="mt-4">
+                <a
+                  href="https://www.instagram.com/youthforviksitbharat/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group inline-flex items-center gap-2.5 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-sm text-white/85 transition-colors hover:border-saffron/60 hover:bg-white/10 hover:text-white"
+                >
+                  <Camera
+                    className="h-4 w-4 text-saffron"
+                    aria-hidden="true"
+                  />
+                  <span>@youthforviksitbharat</span>
+                  <ArrowUpRight
+                    className="h-3.5 w-3.5 text-white/55 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                    aria-hidden="true"
+                  />
+                </a>
+              </div>
               <div className="mt-3">
                 <Link
                   to="/admin"

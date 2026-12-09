@@ -232,7 +232,11 @@ function PollBallotCard({ poll }) {
         }
       );
       if (error) {
-        setVotingIdError(error.message || 'Could not verify this voting ID.');
+        setVotingIdError(
+          ['PGRST202', '42883'].includes(error.code)
+            ? 'Voting ID verification is not set up on this database yet. Ask the administrator to apply the latest supabase/schema.sql.'
+            : error.message || 'Could not verify this voting ID.'
+        );
         return;
       }
       if (!result?.ok) {
@@ -314,7 +318,7 @@ function PollBallotCard({ poll }) {
   };
 
   return (
-    <div className="rounded-lg border border-border bg-ivory p-6 md:p-7 shadow-card">
+    <div className="rounded-2xl border border-border bg-ivory p-6 shadow-card md:p-8">
       {/* Poll Header */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div className="flex flex-wrap items-center gap-2.5">
@@ -469,78 +473,110 @@ function PollBallotCard({ poll }) {
       )}
 
       {isVotingIdRestricted && isOpen && (
-        <div className="mt-5 rounded-md border border-navy/20 bg-cream p-4">
+        <div className="mt-6 overflow-hidden rounded-xl border border-navy/15 bg-white shadow-subtle">
           {!verifiedVotingId ? (
-            <form onSubmit={handleVerifyVotingId} className="space-y-3">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-navy">
-                <KeyRound className="h-3.5 w-3.5 text-saffron" aria-hidden="true" />
-                <span>Voting ID Required · No Email or OTP</span>
-              </div>
-              <p className="text-xs text-charcoal/85">
-                Enter the voting ID provided by the administration. Each registered
-                ID can cast one vote in this poll.
-              </p>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <input
-                  type="text"
-                  autoComplete="off"
-                  required
-                  value={votingIdInput}
-                  onChange={(e) => {
-                    setVotingIdInput(e.target.value);
-                    setVotingIdError('');
-                  }}
-                  placeholder="Enter your voting ID"
-                  className="flex-1 rounded-md border border-border-strong bg-white px-3.5 py-2 text-sm text-navy focus:border-navy focus:outline-none focus:ring-2 focus:ring-saffron/30"
-                />
-                <button
-                  type="submit"
-                  disabled={isVerifyingVotingId}
-                  className="shrink-0 cursor-pointer rounded-md bg-navy px-4 py-2 text-xs font-bold text-white hover:bg-navy-light disabled:cursor-not-allowed disabled:opacity-60"
-                >
-                  {isVerifyingVotingId ? 'Checking…' : 'Verify Voting ID'}
-                </button>
-              </div>
-              {votingIdError && (
-                <p role="alert" className="text-xs font-medium text-red-700">
-                  {votingIdError}
-                </p>
-              )}
-            </form>
-          ) : (
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <CheckCircle2
-                    className="h-4 w-4 shrink-0 text-green"
-                    aria-hidden="true"
-                  />
-                  <div className="text-xs">
-                    <span className="font-bold text-navy">Voting ID verified</span>{' '}
-                    {votedOptionId ? (
-                      <span className="font-semibold text-charcoal">
-                        — Vote recorded (1 of 1 allowed vote used).
-                      </span>
-                    ) : (
-                      <span className="font-semibold text-green">
-                        — Select an option below to cast your one vote.
-                      </span>
-                    )}
-                  </div>
+            <>
+              <div className="flex items-start gap-3 bg-navy px-5 py-4 text-white sm:items-center">
+                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-white/15 bg-white/10 text-saffron">
+                  <KeyRound className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <h4 className="font-display text-sm font-bold text-white">
+                    Verify your voter ID
+                  </h4>
+                  <p className="mt-0.5 text-xs text-white/75">
+                    No email address or OTP required
+                  </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleResetVotingId}
-                  className="cursor-pointer text-xs font-semibold text-navy underline underline-offset-2 hover:text-saffron"
-                >
-                  Use another ID
-                </button>
+                <span className="hidden items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[10px] font-semibold text-white/90 sm:inline-flex">
+                  <ShieldCheck className="h-3.5 w-3.5 text-saffron" aria-hidden="true" />
+                  One vote per ID
+                </span>
               </div>
-              {votingIdError && (
-                <p role="alert" className="text-xs font-medium text-red-700">
-                  {votingIdError}
-                </p>
+              <form
+                onSubmit={handleVerifyVotingId}
+                className="space-y-4 p-5 md:p-6"
+              >
+                <div>
+                  <label
+                    htmlFor={`voting-id-${poll.id}`}
+                    className="text-xs font-semibold text-navy"
+                  >
+                    Enter the ID provided by the event administrator
+                  </label>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-muted">
+                    Your ID is checked against the registered voter list. Each ID
+                    can vote once in this poll.
+                  </p>
+                </div>
+                <div className="flex flex-col gap-3 sm:flex-row">
+                  <input
+                    id={`voting-id-${poll.id}`}
+                    type="text"
+                    autoComplete="off"
+                    autoCapitalize="characters"
+                    spellCheck={false}
+                    maxLength={64}
+                    required
+                    value={votingIdInput}
+                    onChange={(e) => {
+                      setVotingIdInput(e.target.value);
+                      setVotingIdError('');
+                    }}
+                    placeholder="e.g. YV-2026-AB12-CD34"
+                    className="min-h-12 flex-1 rounded-lg border border-border-strong bg-cream/60 px-4 py-3 text-sm font-medium uppercase tracking-wide text-navy placeholder:normal-case placeholder:tracking-normal placeholder:text-slate-muted focus:border-navy focus:outline-none focus:ring-2 focus:ring-saffron/30"
+                  />
+                  <button
+                    type="submit"
+                    disabled={isVerifyingVotingId}
+                    className="min-h-12 shrink-0 cursor-pointer rounded-lg bg-navy px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-navy-light disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {isVerifyingVotingId ? 'Checking ID…' : 'Verify ID'}
+                  </button>
+                </div>
+                {votingIdError && (
+                  <p
+                    role="alert"
+                    className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-3 text-xs font-medium leading-relaxed text-red-800"
+                  >
+                    {votingIdError}
+                  </p>
+                )}
+              </form>
+            </>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-4 bg-green/5 p-5 md:p-6">
+              <div className="flex items-start gap-3">
+                <CheckCircle2
+                  className="mt-0.5 h-5 w-5 shrink-0 text-green"
+                  aria-hidden="true"
+                />
+                <div>
+                  <p className="text-sm font-bold text-navy">Voting ID verified</p>
+                  <p className="mt-1 text-xs leading-relaxed text-charcoal/80">
+                    {votedOptionId
+                      ? 'Your vote is recorded. This ID has used its one vote for this poll.'
+                      : 'Choose one option below to cast your vote.'}
+                  </p>
+                  {votingIdError && (
+                    <p role="alert" className="mt-2 text-xs font-medium text-red-700">
+                      {votingIdError}
+                    </p>
+                  )}
+                </div>
+              </div>
+              {!votedOptionId && (
+                <span className="rounded-full border border-green/20 bg-white px-3 py-1 text-[11px] font-semibold text-green">
+                  Ready to vote
+                </span>
               )}
+              <button
+                type="button"
+                onClick={handleResetVotingId}
+                className="cursor-pointer text-xs font-semibold text-navy underline underline-offset-2 hover:text-saffron"
+              >
+                Use another ID
+              </button>
             </div>
           )}
         </div>
