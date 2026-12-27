@@ -1458,7 +1458,7 @@ export default function Admin() {
                       Admin Vote Tallies ({data.voting.polls.length})
                     </h2>
                     <span className="text-xs font-medium text-slate-muted">
-                      Private to Admin unless Results = ON
+                      Aggregate candidate totals only — no voter ID-to-choice list
                     </span>
                   </div>
 
