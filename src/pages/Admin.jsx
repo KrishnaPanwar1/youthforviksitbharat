@@ -52,6 +52,7 @@ export default function Admin() {
     dbError,
     refreshFromSupabase,
     clearPrivateVotingData,
+    votingIdVotesByPoll,
     updateSection,
     updateVotingConfig,
     addRegisteredEmails,
@@ -1458,7 +1459,7 @@ export default function Admin() {
                       Admin Vote Tallies ({data.voting.polls.length})
                     </h2>
                     <span className="text-xs font-medium text-slate-muted">
-                      Aggregate candidate totals only — no voter ID-to-choice list
+                      Admin-only voter ID-to-candidate details
                     </span>
                   </div>
 
@@ -1466,6 +1467,13 @@ export default function Admin() {
                     const total = poll.options.reduce(
                       (s, o) => s + (o.votes || 0),
                       0
+                    );
+                    const voterChoiceRows = votingIdVotesByPoll[poll.id] || [];
+                    const optionNames = new Map(
+                      poll.options.map((option) => [
+                        option.id,
+                        option.name || option.label || 'Unknown candidate',
+                      ])
                     );
                     const draftCand = addCandidateMap[poll.id] || {
                       name: '',
@@ -1612,6 +1620,50 @@ export default function Admin() {
                             );
                           })}
                         </ul>
+
+                        {poll.requireVotingId && (
+                          <section className="mt-4 rounded border border-border bg-white p-3">
+                            <h4 className="text-xs font-bold text-navy">
+                              Voter ID choices
+                              <span className="ml-2 font-medium text-slate-muted">
+                                Admin only
+                              </span>
+                            </h4>
+                            {voterChoiceRows.length > 0 ? (
+                              <div className="mt-2 overflow-x-auto rounded border border-border">
+                                <table className="w-full min-w-[24rem] text-left text-xs">
+                                  <thead className="bg-cream text-navy">
+                                    <tr>
+                                      <th scope="col" className="px-3 py-2 font-semibold">
+                                        Voter ID
+                                      </th>
+                                      <th scope="col" className="px-3 py-2 font-semibold">
+                                        Candidate / Option
+                                      </th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-border">
+                                    {voterChoiceRows.map((vote) => (
+                                      <tr key={vote.votingId}>
+                                        <td className="px-3 py-2 font-mono text-navy">
+                                          {vote.votingId}
+                                        </td>
+                                        <td className="px-3 py-2 font-medium text-charcoal">
+                                          {optionNames.get(vote.optionId) ||
+                                            'Unknown candidate'}
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            ) : (
+                              <p className="mt-2 text-xs text-slate-muted">
+                                No votes have been recorded with a voter ID yet.
+                              </p>
+                            )}
+                          </section>
+                        )}
 
                         {/* Inline Add Another Candidate/Option */}
                         <div className="mt-4 rounded border border-dashed border-border-strong bg-white p-3">

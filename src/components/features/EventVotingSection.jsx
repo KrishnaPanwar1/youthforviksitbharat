@@ -252,7 +252,7 @@ function PollBallotCard({ poll }) {
         return;
       }
       setVerifiedVotingId(clean);
-      setVotedOptionId(result.voted_option_id || '');
+      setVotedOptionId(result.already_voted ? 'already-voted' : '');
     } catch (error) {
       setVotingIdError(error?.message || 'Could not verify this voting ID.');
     } finally {

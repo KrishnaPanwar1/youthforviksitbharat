@@ -307,7 +307,6 @@ declare
   v_status text;
   v_require_voting_id boolean;
   v_clean_voting_id text;
-  v_option_id text;
 begin
   select status, require_voting_id
   into v_status, v_require_voting_id
@@ -334,14 +333,13 @@ begin
     return jsonb_build_object('ok', false, 'reason', 'invalid_voting_id');
   end if;
 
-  select option_id
-  into v_option_id
-  from public.poll_voting_id_votes
-  where poll_id = p_poll_id and voting_id = v_clean_voting_id;
-
   return jsonb_build_object(
     'ok', true,
-    'voted_option_id', v_option_id
+    'already_voted', exists (
+      select 1
+      from public.poll_voting_id_votes
+      where poll_id = p_poll_id and voting_id = v_clean_voting_id
+    )
   );
 end;
 $$;

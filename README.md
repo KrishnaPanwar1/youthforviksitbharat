@@ -73,9 +73,10 @@ The website works out of the box using browser `localStorage`, and automatically
   - Turn **Show Results on Website ON / OFF** (vote counts stay private inside Admin until switched ON).
   - Feed **Registered Voter Emails** (paste or upload `.csv`/`.txt`) and restrict specific polls to **Registered Email Only (1 vote per email)** while leaving other polls open to everyone without login.
   - Manage **Registered Voting IDs** (paste or upload `.csv`/`.txt`) and set a poll to **Voting ID (No OTP)**. Only listed IDs can vote, and each ID can vote once per poll. Use unique, hard-to-guess IDs and distribute them privately.
+  - For **Voting ID** polls, view the voter ID and selected candidate together in the signed-in Admin Dashboard. Non-admin voter verification reports only whether an ID has already voted; it does not reveal that ID's choice.
   - Edit the official event (**Bhartiya Rashtriya Yuva Sansad – Winter Session**), Home/About copy, Initiatives, Galleries, and Export/Import JSON backups.
 
-For an existing Supabase project, rerun the updated [`supabase/schema.sql`](supabase/schema.sql) in the SQL Editor before using Voting ID mode. The schema adds the required ID tables and poll setting while preserving existing website data and votes.
+For an existing Supabase project, rerun the updated [`supabase/schema.sql`](supabase/schema.sql) in the SQL Editor before using Voting ID mode. The schema adds the required ID tables and poll setting, keeps voter ID ballots protected by admin-only row-level security, and does not expose candidate choices through public ID verification. Existing website data and votes are preserved.
 
 ---
 
