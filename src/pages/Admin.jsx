@@ -1217,7 +1217,7 @@ export default function Admin() {
                 </div>
               </div>
 
-              {/* Create Poll + Admin-Only Vote Tallies */}
+              {/* Create Poll + Admin-Only Vote Percentages */}
               <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
                 <form
                   onSubmit={handleCreatePoll}
@@ -1455,10 +1455,10 @@ export default function Admin() {
                 <div className="lg:col-span-7 space-y-5">
                   <div className="flex items-center justify-between">
                     <h2 className="font-display text-xl font-bold text-navy">
-                      Admin Vote Tallies ({data.voting.polls.length})
+                      Admin Vote Percentages ({data.voting.polls.length})
                     </h2>
                     <span className="text-xs font-medium text-slate-muted">
-                      Aggregate tallies only; individual ballot choices are private
+                      Percentages only; individual ballot choices are private
                     </span>
                   </div>
 
@@ -1595,7 +1595,7 @@ export default function Admin() {
 
                                 <div className="flex items-center gap-2">
                                   <span className="font-bold text-navy">
-                                    {count} votes ({pct}%)
+                                    {pct}%
                                   </span>
                                   {poll.options.length > 2 && (
                                     <button

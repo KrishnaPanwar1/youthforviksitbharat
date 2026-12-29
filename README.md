@@ -70,10 +70,10 @@ The website works out of the box using browser `localStorage`, and automatically
 - From `/admin`, you can:
   - Turn **Voting Portal ON / OFF** (shows `"Voting Coming Soon"` when OFF).
   - Turn the homepage **Voting & Latest News ticker ON / OFF** from the Home & About tab. Voting status follows the voting toggle and whether an open poll exists; enter one news headline per line to rotate updates.
-  - Turn **Show Results on Website ON / OFF** (vote counts stay private inside Admin until switched ON).
+  - Turn **Show Results on Website ON / OFF** (published results show percentages only; ballot counts are not displayed).
   - Feed **Registered Voter Emails** (paste or upload `.csv`/`.txt`) and restrict specific polls to **Registered Email Only (1 vote per email)** while leaving other polls open to everyone without login.
   - Manage **Registered Voting IDs** (paste or upload `.csv`/`.txt`) and set a poll to **Voting ID (No OTP)**. Only listed IDs can vote, and each ID can vote once per poll. Use unique, hard-to-guess IDs and distribute them privately.
-  - For restricted polls, see aggregate vote totals only. Email and voting-ID ballot locks prevent duplicate votes but do not store a voter's choice alongside their identity.
+  - View percentage results only; individual ballot choices and vote counts are not displayed. Email and voting-ID ballot locks prevent duplicate votes but do not store a voter's choice alongside their identity.
   - Edit the official event (**Bhartiya Rashtriya Yuva Sansad – Winter Session**), Home/About copy, Initiatives, Galleries, and Export/Import JSON backups.
 
 For an existing Supabase project, rerun the updated [`supabase/schema.sql`](supabase/schema.sql) in the SQL Editor before using Voting ID mode. The schema adds the required ID tables and poll setting, keeps voter ID ballots protected by admin-only row-level security, and does not expose candidate choices through public ID verification. Existing aggregate vote totals are preserved; rerunning the schema removes the previous voter-to-choice associations.
