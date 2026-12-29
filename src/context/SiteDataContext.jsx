@@ -39,7 +39,6 @@ function normalizePoll(poll) {
     allowMultipleVotes: true,
     requireRegisteredEmail: false,
     requireVotingId: false,
-    votedEmails: {},
     ...poll,
     options: (poll.options || []).map((opt) => ({
       subtitle: '',
@@ -91,7 +90,6 @@ function loadInitialData() {
         polls: (parsed.voting?.polls || DEFAULT_DATA.voting.polls).map((poll) =>
           normalizePoll({
             ...poll,
-            votedEmails: {},
             options: (poll.options || []).map((option) => ({
               ...option,
               votes: parsed.voting?.showResults ? option.votes : 0,
@@ -120,7 +118,6 @@ const SiteDataContext = createContext(null);
 export function SiteDataProvider({ children }) {
   const [data, setData] = useState(loadInitialData);
   const [registeredVotingIds, setRegisteredVotingIds] = useState([]);
-  const [votingIdVotesByPoll, setVotingIdVotesByPoll] = useState({});
   const [votedPolls, setVotedPolls] = useState(loadVotedMap);
   const [dbSynced, setDbSynced] = useState(false);
   const [dbError, setDbError] = useState('');
@@ -134,7 +131,6 @@ export function SiteDataProvider({ children }) {
           registeredEmails: [],
           polls: (next.voting?.polls || []).map((poll) => ({
             ...poll,
-            votedEmails: {},
             options: (poll.options || []).map((option) => ({
               ...option,
               votes: next.voting?.showResults ? option.votes : 0,
@@ -205,14 +201,9 @@ export function SiteDataProvider({ children }) {
       const privateResults = isAdmin
         ? await Promise.all([
             supabase.from('registered_voters').select('email'),
-            supabase.from('poll_email_votes').select('poll_id, email, option_id'),
             supabase.from('registered_voting_ids').select('voting_id'),
-            supabase
-              .from('poll_voting_id_votes')
-              .select('poll_id, voting_id, option_id')
-              .order('voting_id', { ascending: true }),
           ])
-        : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }];
+        : [{ data: [] }, { data: [] }];
       const privateError = privateResults.find((result) => result.error)?.error;
       if (privateError) throw new Error(getErrorMessage(privateError));
 
@@ -220,21 +211,9 @@ export function SiteDataProvider({ children }) {
       const pollRows = pollsResult.data;
       const optionRows = optionsResult.data;
       const voterRows = privateResults[0].data;
-      const emailVoteRows = privateResults[1].data;
-      const votingIdRows = privateResults[2].data;
-      const votingIdVoteRows = privateResults[3].data;
-      const votingIdVotes = {};
-      (votingIdVoteRows || []).forEach((row) => {
-        if (!votingIdVotes[row.poll_id]) votingIdVotes[row.poll_id] = [];
-        votingIdVotes[row.poll_id].push({
-          votingId: row.voting_id,
-          optionId: row.option_id,
-        });
-      });
       setRegisteredVotingIds(
-        isAdmin ? (votingIdRows || []).map((row) => row.voting_id) : []
+        isAdmin ? (privateResults[1].data || []).map((row) => row.voting_id) : []
       );
-      if (isAdmin) setVotingIdVotesByPoll(votingIdVotes);
 
       // Seed initial defaults on first boot if site_state is empty
       if (!stateRow) {
@@ -278,12 +257,6 @@ export function SiteDataProvider({ children }) {
       }
 
       const cfg = stateRow.config || {};
-      const emailVotesByPoll = {};
-      (emailVoteRows || []).forEach((row) => {
-        if (!emailVotesByPoll[row.poll_id]) emailVotesByPoll[row.poll_id] = {};
-        emailVotesByPoll[row.poll_id][row.email] = row.option_id;
-      });
-
       const polls = (pollRows || []).map((p) =>
         normalizePoll({
           id: p.id,
@@ -294,7 +267,6 @@ export function SiteDataProvider({ children }) {
           allowMultipleVotes: p.allow_multiple_votes,
           requireRegisteredEmail: p.require_registered_email,
           requireVotingId: p.require_voting_id,
-          votedEmails: emailVotesByPoll[p.id] || {},
           options: (optionRows || [])
             .filter((o) => o.poll_id === p.id)
             .map((o) => ({
@@ -518,7 +490,6 @@ export function SiteDataProvider({ children }) {
 
   const clearPrivateVotingData = useCallback(() => {
     setRegisteredVotingIds([]);
-    setVotingIdVotesByPoll({});
     setData((prev) => {
       const next = {
         ...prev,
@@ -527,7 +498,7 @@ export function SiteDataProvider({ children }) {
           registeredEmails: [],
           polls: (prev.voting.polls || []).map((poll) => ({
             ...poll,
-            votedEmails: {},
+
             options: (poll.options || []).map((option) => ({
               ...option,
               votes: prev.voting.showResults ? option.votes : 0,
@@ -649,7 +620,6 @@ export function SiteDataProvider({ children }) {
           requireRegisteredEmail || requireVotingId ? false : allowMultipleVotes,
         requireRegisteredEmail,
         requireVotingId,
-        votedEmails: {},
         options: options.map((opt, idx) =>
           typeof opt === 'string'
             ? {
@@ -865,17 +835,11 @@ export function SiteDataProvider({ children }) {
           poll.id === pollId
             ? {
                 ...poll,
-                votedEmails: {},
                 options: poll.options.map((opt) => ({ ...opt, votes: 0 })),
               }
             : poll
         ),
       }));
-      setVotingIdVotesByPoll((prev) => {
-        const next = { ...prev };
-        delete next[pollId];
-        return next;
-      });
       setVotedPolls((prev) => {
         const next = { ...prev };
         delete next[pollId];
@@ -908,12 +872,6 @@ export function SiteDataProvider({ children }) {
         ...prev,
         polls: prev.polls.filter((poll) => poll.id !== pollId),
       }));
-      setVotingIdVotesByPoll((prev) => {
-        const next = { ...prev };
-        delete next[pollId];
-        return next;
-      });
-
       if (supabase) {
         trackWrite(supabase.from('voting_polls').delete().eq('id', pollId));
       }
@@ -953,7 +911,6 @@ export function SiteDataProvider({ children }) {
       value={{
         data,
         votedPolls,
-        votingIdVotesByPoll,
         isSupabaseConfigured,
         dbSynced,
         dbError,

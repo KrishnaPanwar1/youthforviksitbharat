@@ -1,6 +1,8 @@
 -- Youth for Viksit Bharat — Supabase Database Schema & Atomic Voting RPC
 -- Paste this ENTIRE file into Supabase SQL Editor (ensure no partial text is highlighted) and click Run.
 
+drop function if exists public.get_my_poll_vote(text);
+
 -- 1. Global website & voting master configuration (single row id = 'main')
 create table if not exists public.site_state (
   id text primary key default 'main',
@@ -48,24 +50,25 @@ create table if not exists public.registered_voting_ids (
   created_at timestamptz not null default now()
 );
 
--- 6. Per-poll email ballot lock (guarantees max 1 vote per registered email per poll)
+-- 6. Per-poll identity-only ballot locks; choices are stored only in aggregate tallies.
 create table if not exists public.poll_email_votes (
   poll_id text not null references public.voting_polls(id) on delete cascade,
   email text not null references public.registered_voters(email) on delete cascade,
-  option_id text not null references public.voting_options(id) on delete cascade,
   created_at timestamptz not null default now(),
   primary key (poll_id, email)
 );
 
+alter table public.poll_email_votes drop column if exists option_id;
+
 -- Voting ID locks survive allow-list deletion, preventing ID reuse from restoring a vote.
--- They also survive option deletion; admins must use Reset Votes to clear a used ID.
 create table if not exists public.poll_voting_id_votes (
   poll_id text not null references public.voting_polls(id) on delete cascade,
   voting_id text not null,
-  option_id text not null,
   created_at timestamptz not null default now(),
   primary key (poll_id, voting_id)
 );
+
+alter table public.poll_voting_id_votes drop column if exists option_id;
 
 -- 7. Admin allow-list. Add the UUID of each authorized Supabase Auth user here.
 create table if not exists public.admin_users (
@@ -248,8 +251,8 @@ begin
     end if;
 
     begin
-      insert into public.poll_voting_id_votes (poll_id, voting_id, option_id)
-      values (p_poll_id, v_clean_voting_id, p_option_id);
+      insert into public.poll_voting_id_votes (poll_id, voting_id)
+      values (p_poll_id, v_clean_voting_id);
     exception when unique_violation then
       return jsonb_build_object('ok', false, 'reason', 'already_voted');
     end;
@@ -274,8 +277,8 @@ begin
     end if;
 
     begin
-      insert into public.poll_email_votes (poll_id, email, option_id)
-      values (p_poll_id, v_clean_email, p_option_id);
+      insert into public.poll_email_votes (poll_id, email)
+      values (p_poll_id, v_clean_email);
     exception when unique_violation then
       return jsonb_build_object('ok', false, 'reason', 'already_voted');
     end;
@@ -344,18 +347,17 @@ begin
 end;
 $$;
 
-create or replace function public.get_my_poll_vote(p_poll_id text)
-returns text
+create or replace function public.has_my_poll_vote(p_poll_id text)
+returns boolean
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
   v_clean_email text;
-  v_option_id text;
 begin
   if auth.uid() is null then
-    return null;
+    return false;
   end if;
 
   select lower(btrim(email))
@@ -364,15 +366,14 @@ begin
   where id = auth.uid() and email_confirmed_at is not null;
 
   if coalesce(v_clean_email, '') = '' then
-    return null;
+    return false;
   end if;
 
-  select option_id
-  into v_option_id
-  from public.poll_email_votes
-  where poll_id = p_poll_id and email = v_clean_email;
-
-  return v_option_id;
+  return exists (
+    select 1
+    from public.poll_email_votes
+    where poll_id = p_poll_id and email = v_clean_email
+  );
 end;
 $$;
 
@@ -380,5 +381,5 @@ revoke all on function public.cast_poll_vote(text, text, text) from public;
 revoke all on function public.check_poll_voting_id(text, text) from public, anon;
 grant execute on function public.cast_poll_vote(text, text, text) to anon, authenticated;
 grant execute on function public.check_poll_voting_id(text, text) to anon, authenticated;
-revoke all on function public.get_my_poll_vote(text) from public, anon;
-grant execute on function public.get_my_poll_vote(text) to authenticated;
+revoke all on function public.has_my_poll_vote(text) from public, anon;
+grant execute on function public.has_my_poll_vote(text) to authenticated;

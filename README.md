@@ -37,8 +37,8 @@ The website works out of the box using browser `localStorage`, and automatically
 2. Open **SQL Editor → New Query** in Supabase, paste the entire contents of [`supabase/schema.sql`](supabase/schema.sql), and click **Run**. This creates or secures:
    - `site_state` (website copy, events, initiatives, gallery, voting ON/OFF, show results ON/OFF)
    - `voting_polls` & `voting_options` (candidates with face photos, names, subtitles, vote counts)
-   - `registered_voters` and private `poll_email_votes` for email-verified ballots
-   - `registered_voting_ids` and private `poll_voting_id_votes` for voting-ID ballots
+   - `registered_voters` and identity-only `poll_email_votes` ballot locks
+   - `registered_voting_ids` and identity-only `poll_voting_id_votes` ballot locks
    - `admin_users` (server-enforced admin allow-list)
    - public read-only policies, a results-gated public options view, and an atomic vote RPC
 3. In **Authentication → Users**, create the administrator account with a strong password and confirm its email. Then run this in the SQL Editor, replacing the address:
@@ -73,10 +73,10 @@ The website works out of the box using browser `localStorage`, and automatically
   - Turn **Show Results on Website ON / OFF** (vote counts stay private inside Admin until switched ON).
   - Feed **Registered Voter Emails** (paste or upload `.csv`/`.txt`) and restrict specific polls to **Registered Email Only (1 vote per email)** while leaving other polls open to everyone without login.
   - Manage **Registered Voting IDs** (paste or upload `.csv`/`.txt`) and set a poll to **Voting ID (No OTP)**. Only listed IDs can vote, and each ID can vote once per poll. Use unique, hard-to-guess IDs and distribute them privately.
-  - For **Voting ID** polls, view the voter ID and selected candidate together in the signed-in Admin Dashboard. Non-admin voter verification reports only whether an ID has already voted; it does not reveal that ID's choice.
+  - For restricted polls, see aggregate vote totals only. Email and voting-ID ballot locks prevent duplicate votes but do not store a voter's choice alongside their identity.
   - Edit the official event (**Bhartiya Rashtriya Yuva Sansad – Winter Session**), Home/About copy, Initiatives, Galleries, and Export/Import JSON backups.
 
-For an existing Supabase project, rerun the updated [`supabase/schema.sql`](supabase/schema.sql) in the SQL Editor before using Voting ID mode. The schema adds the required ID tables and poll setting, keeps voter ID ballots protected by admin-only row-level security, and does not expose candidate choices through public ID verification. Existing website data and votes are preserved.
+For an existing Supabase project, rerun the updated [`supabase/schema.sql`](supabase/schema.sql) in the SQL Editor before using Voting ID mode. The schema adds the required ID tables and poll setting, keeps voter ID ballots protected by admin-only row-level security, and does not expose candidate choices through public ID verification. Existing aggregate vote totals are preserved; rerunning the schema removes the previous voter-to-choice associations.
 
 ---
 
